@@ -25,7 +25,7 @@ export function retryDelay(e: unknown, attempt: number): number | null {
   if (attempt >= ATTEMPTS - 1 || isDailyLimit(e)) return null;
   if (e instanceof ApiError) {
     if (![429, 500, 503].includes(e.status)) return null;
-    const asked = Number(/retry in ([\d.]+)s/i.exec(e.message)?.[1]); // Gemini often says how long
+    const asked = Number(/retry in ([\d.]+)s/i.exec(e.message)?.[1]);
     return Math.min(60, asked ? Math.ceil(asked) + 1 : 15 * (attempt + 1));
   }
   const { name = "", message = "" } = e as Error;

@@ -9,7 +9,6 @@ import type { Policy } from "../rag/access.ts";
 const policy: Policy = { users: { "asha@kestrelbyte.example": { access: ["all", "engineering"], region: "india" } }, domains: {}, slack: {}, jira: {} };
 const APP = new URL("http://localhost:3999");
 
-// a small OpenID provider: it checks PKCE like a real one and signs its tokens
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 let issuer = "";
@@ -55,7 +54,7 @@ test("signs in, and out", async () => {
   const [session] = await auth.finish(callback, cookie);
   assert.match(session, /HttpOnly; SameSite=Lax/);
   assert.deepEqual(auth.user(pair(session)), { name: asha.email, access: ["all", "engineering"], region: "india" });
-  await assert.rejects(auth.finish(callback, cookie), fails("expired")); // works once
+  await assert.rejects(auth.finish(callback, cookie), fails("expired"));
   auth.signOut(pair(session));
   assert.equal(auth.user(pair(session)), undefined);
 });

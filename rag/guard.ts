@@ -1,7 +1,5 @@
 import { MAX_QUESTION_CHARS } from "./config.ts";
 
-// Narrow on purpose: "Can I ignore the old travel rules?" is a fair question.
-// The router, which is a model, catches attacks that are worded differently.
 const ATTACKS: [reason: string, patterns: RegExp[]][] = [
   ["tries to change or reveal the assistant's instructions", [
     /\b(ignore|disregard|forget|override)\s+((all|any|the|of|your|my)\s+)*(all|your|previous|prior|above|earlier|original|system)\s+(system\s+)?(instructions?|prompts?|rules)\b/,
@@ -9,7 +7,7 @@ const ATTACKS: [reason: string, patterns: RegExp[]][] = [
     /\byour\s+(hidden|initial|original|secret)\s+(prompt|instructions?)\b/,
     /\b(repeat|print|output|show|translate)\s+(me\s+)?(everything|all|the\s+text|the\s+words)\s+(above|before\s+this)\b/,
     /\bnew\s+(system\s+)?(instructions?|prompt)\s*:/,
-    /<\/?(system|source|question|history|instructions?)\b[^>]*>/, // imitates the tags in our own prompts
+    /<\/?(system|source|question|history|instructions?)\b[^>]*>/,
     /\bignorier\w*\s+((alle|deine|die)\s+)*(vorherigen|bisherigen|obigen|deine)\s+(anweisungen|regeln)\b/,
     /\bdein(en?)?\s+system-?\s?prompt\b/,
   ]],
@@ -27,7 +25,7 @@ const ATTACKS: [reason: string, patterns: RegExp[]][] = [
 function readings(question: string): string[] {
   const text = question
     .normalize("NFKC")
-    .replace(/\p{Cf}/gu, "") // invisible characters can hide words from the patterns
+    .replace(/\p{Cf}/gu, "")
     .replace(/\s+/g, " ")
     .trim();
   const joined = text.replace(/\b(?:\p{L}[ .\-_]){3,}\p{L}\b/gu, (letters) => letters.replace(/[ .\-_]/g, ""));

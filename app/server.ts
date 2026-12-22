@@ -38,7 +38,6 @@ const FILES: Record<string, [file: string, type: string]> = {
 const policy = loadPolicy();
 const auth = createAuth(APP_URL, policy, oauthSettings(APP_URL));
 const testUsers = auth.enabled ? {} : loadUsers();
-// sign-in cookies belong to one address, so with OAuth only that address works
 const ORIGINS = new Set([APP_URL.origin, ...(auth.enabled ? [] : [`http://127.0.0.1:${PORT}`])]);
 const HOSTS = new Set([...ORIGINS].map((origin) => new URL(origin).host));
 
@@ -117,7 +116,6 @@ async function stream(req: IncomingMessage, res: ServerResponse, id: string, job
 }
 
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  // Other websites must not be able to use this app through the user's browser
   if (!HOSTS.has(req.headers.host ?? "")) throw new HttpError(403, "Open the app at its own address");
   const origin = req.headers.origin;
   if (origin && !ORIGINS.has(origin)) throw new HttpError(403, "Requests from other sites aren't allowed");

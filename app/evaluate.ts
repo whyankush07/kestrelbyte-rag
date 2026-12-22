@@ -35,8 +35,8 @@ const only = values.only?.split(",");
 const cases = (parse(readText(path.join(ROOT, "eval", "tool_questions.yaml"))) as Case[]).filter((c) => !only || only.includes(c.id));
 
 const folder = mkdtempSync(path.join(tmpdir(), "assistant-eval-"));
-for (const name of MCP_ENV) delete process.env[name]; // demo mode, whatever .env says
-process.env.LOGS = "off"; // the report is about real use
+for (const name of MCP_ENV) delete process.env[name];
+process.env.LOGS = "off";
 process.env.DEMO_FILE = path.join(folder, "demo.json");
 const data = seed();
 data.issues.push({

@@ -10,7 +10,7 @@ const KEEP_DAYS = 30;
 
 export interface Span {
   name: string;
-  start: number; // ms since the trace began
+  start: number;
   ms: number;
   error?: string;
   [detail: string]: unknown;
@@ -46,7 +46,7 @@ export function writeLog(file: string, entry: object): void {
     mkdirSync(LOG_DIR, { recursive: true });
     appendFileSync(path.join(LOG_DIR, file), `${JSON.stringify(entry)}\n`, "utf-8");
   } catch (e) {
-    console.error("couldn't write the log:", e); // never let logging break an answer
+    console.error("couldn't write the log:", e);
   }
 }
 
@@ -97,7 +97,6 @@ export function reportWait(seconds: number): void {
   active.getStore()?.onWait?.(seconds);
 }
 
-// messages can contain user text, so only the kind of error is kept
 function errorName(e: unknown): string {
   const { name, status } = e as { name?: string; status?: number };
   return [name ?? "Error", status].filter(Boolean).join(" ");
@@ -110,7 +109,5 @@ export function deleteOldTraces(): void {
       const day = /^traces-(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(file)?.[1];
       if (day && day < oldest) rmSync(path.join(LOG_DIR, file));
     }
-  } catch {
-    // no logs yet
-  }
+  } catch {}
 }

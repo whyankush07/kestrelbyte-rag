@@ -5,8 +5,8 @@ import { readText } from "./utils.ts";
 
 export interface User {
   readonly name: string;
-  readonly access: readonly string[]; // groups, e.g. ["all", "engineering"]
-  readonly region: string | null; // "india", "germany" or null if unknown
+  readonly access: readonly string[];
+  readonly region: string | null;
 }
 
 export function loadUsers(): Record<string, User> {

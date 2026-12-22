@@ -22,7 +22,7 @@ export interface ToolResult {
 
 export interface Tools {
   list: Tool[];
-  live: { slack: boolean; jira: boolean }; // false means demo data
+  live: { slack: boolean; jira: boolean };
   call(name: string, args: Record<string, unknown>, scope: Scope): Promise<ToolResult>;
   close(): Promise<void>;
 }
@@ -32,12 +32,11 @@ const TOOL_TIMEOUT_MS = 45_000;
 
 /** Start the MCP server as a child process and connect to it. */
 export async function connectTools(policy: Policy): Promise<Tools> {
-  // pass on only what it needs: the server never sees the Gemini key
   const env = { ...getDefaultEnvironment() };
   for (const name of MCP_ENV) if (process.env[name]) env[name] = process.env[name];
   env.SLACK_CHANNELS = Object.keys(policy.slack).join(",");
   env.JIRA_PROJECTS = Object.keys(policy.jira).join(",");
-  const live = { slack: slackSettings(env) !== null, jira: jiraSettings(env) !== null }; // explains missing settings
+  const live = { slack: slackSettings(env) !== null, jira: jiraSettings(env) !== null };
 
   const start = async () => {
     const client = new Client({ name: "kestrelbyte-assistant", version: "1.0.0" });
@@ -58,8 +57,6 @@ export async function connectTools(policy: Policy): Promise<Tools> {
       title: t.title ?? t.name,
       description: t.description ?? "",
       inputSchema: t.inputSchema as Record<string, unknown>,
-      // Anything not clearly read-only waits for the user. This trusts the server's own labels,
-      // which is fine for ours; don't rely on them for a server someone else wrote.
       needsApproval: t.annotations?.readOnlyHint !== true,
     })),
     call: (name, args, scope) => span(`tool ${name}`, async (details) => {
@@ -69,7 +66,6 @@ export async function connectTools(policy: Policy): Promise<Tools> {
           { name, arguments: args, _meta: { [SCOPE_KEY]: scope } }, { timeout: TOOL_TIMEOUT_MS },
         );
         const raw = result.content.map((c) => (c.type === "text" ? c.text : `[${c.type}]`)).join("\n");
-        // before the model, or anyone else, sees it
         const { text, hidden } = redact(raw);
         details.ok = !result.isError;
         if (Object.keys(hidden).length) details.hidden = hidden;

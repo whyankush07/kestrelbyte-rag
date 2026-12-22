@@ -69,9 +69,9 @@ export function createAuth(appUrl: URL, policy: Policy, settings: ReturnType<typ
   const provider = () => {
     if (!settings) throw new SignInError("failed", "Sign-in isn't set up");
     const { issuer, clientId, clientSecret } = settings;
-    const options = issuer.protocol === "http:" ? { execute: [oidc.allowInsecureRequests] } : undefined; // localhost only
+    const options = issuer.protocol === "http:" ? { execute: [oidc.allowInsecureRequests] } : undefined;
     return (found ??= oidc.discovery(issuer, clientId, clientSecret, undefined, options).catch((e) => {
-      found = undefined; // try again next time
+      found = undefined;
       throw e;
     }));
   };
@@ -99,7 +99,7 @@ export function createAuth(appUrl: URL, policy: Policy, settings: ReturnType<typ
       return { url: url.href, cookie: cookie("sign_in", started.add({ verifier, state, nonce }), SIGN_IN_MINUTES * 60) };
     },
     async finish(requestUrl: string, cookies: string | undefined): Promise<string[]> {
-      const attempt = started.take(readCookie(cookies, "sign_in")); // works once
+      const attempt = started.take(readCookie(cookies, "sign_in"));
       if (!attempt) throw new SignInError("expired", "This sign-in has expired");
       const { search } = new URL(requestUrl, appUrl);
       const tokens = await oidc.authorizationCodeGrant(await provider(), new URL(redirectUri + search), {

@@ -31,7 +31,6 @@ const quote = (value: string) => `"${value.replace(/["\\]/g, "\\$&")}"`;
 
 export function buildJql(projects: string[], text: string | undefined, state: string): string {
   const parts = [`project in (${projects.map(quote).join(", ")})`];
-  // words only: JQL's text search has its own operators
   const words = (text?.match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
   if (words) parts.push(`text ~ ${quote(words)}`);
   if (state === "open") parts.push("statusCategory != Done");
@@ -79,7 +78,7 @@ export function realJira({ baseUrl, email, token, projects }: Settings): Jira {
     async get(key) {
       const query = new URLSearchParams({ fields: [...FIELDS, "description", "comment"].join(",") });
       const issue = await api(`issue/${checkIssueKey(key, projects)}?${query}`);
-      checkIssueKey(issue.key, projects); // an old key can lead to an issue that moved elsewhere
+      checkIssueKey(issue.key, projects);
       return {
         ...toIssue(issue),
         description: fromDocument(issue.fields.description).trim(),

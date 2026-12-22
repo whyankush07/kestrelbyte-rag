@@ -15,7 +15,7 @@ export class Cache<T> {
     if (!entry) return undefined;
     this.#entries.delete(id);
     if (entry.expires < Date.now()) return undefined;
-    this.#entries.set(id, entry); // move to the end: the oldest unused entry is dropped first
+    this.#entries.set(id, entry);
     return entry.value;
   }
 

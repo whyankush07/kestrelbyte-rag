@@ -17,7 +17,7 @@ import type { User } from "../rag/users.ts";
 import { today } from "../rag/utils.ts";
 import type { Tools } from "./tools.ts";
 
-const MAX_STEPS = 8; // model calls per message
+const MAX_STEPS = 8;
 const DOC_SEARCH = "search_company_docs";
 
 export interface Action {
@@ -37,11 +37,11 @@ export interface Source {
 /** What the app shows while a message is handled. */
 export type Event =
   | { type: "route"; route: Route }
-  | { type: "hidden"; hidden: Hidden } // personal data removed from the message
+  | { type: "hidden"; hidden: Hidden }
   | { type: "waiting"; seconds: number }
   | { type: "rewritten"; question: string }
   | { type: "tool"; id: string; name: string; title: string; args: Record<string, unknown>; state: "running" | "done" | "failed"; detail?: string }
-  | { type: "approval"; id: string; actions: Action[]; restricted: string[] } // restricted documents this chat has read
+  | { type: "approval"; id: string; actions: Action[]; restricted: string[] }
   | { type: "answer"; id: string; text: string; sources: Source[]; cached?: boolean };
 
 export type Emit = (event: Event) => void;
@@ -56,7 +56,7 @@ export interface Workspace {
 interface Pending {
   id: string;
   contents: Content[];
-  responses: (Part | null)[]; // null where an action still has to run
+  responses: (Part | null)[];
   actions: Action[];
   hits: Hit[];
   performed: string[];
@@ -66,8 +66,8 @@ interface Pending {
 export interface Session {
   user: User;
   history: Message[];
-  restricted: Set<string>; // titles of restricted documents found in this chat
-  answers: Set<string>; // ids of the answers in this chat, for feedback
+  restricted: Set<string>;
+  answers: Set<string>;
   pending?: Pending;
 }
 
@@ -97,7 +97,7 @@ function finish(session: Session, id: string, emit: Emit, written: string, hits:
 }
 
 const waiting = (emit: Emit) => (seconds: number) => emit({ type: "waiting", seconds });
-const groups = ({ user }: Session) => ({ access: user.access, region: user.region }); // no names in traces
+const groups = ({ user }: Session) => ({ access: user.access, region: user.region });
 
 /** Handle one message: decide what it needs, then answer it, or stop for approval. */
 export function handleMessage(session: Session, input: string, workspace: Workspace, emit: Emit): Promise<void> {
@@ -116,7 +116,6 @@ export function handleMessage(session: Session, input: string, workspace: Worksp
     }
     emit({ type: "route", route });
     if (route === "blocked") {
-      // kept out of the history, so an attack can't influence later messages
       return finish({ ...session, history: [] }, id, emit, REFUSALS[route]);
     }
     session.history.push({ role: "user", content: message });
@@ -139,7 +138,7 @@ export function handleMessage(session: Session, input: string, workspace: Worksp
     if (route !== "tool_task") return finish(session, id, emit, REFUSALS[route]);
 
     const recent = earlier.slice(-10);
-    while (recent.length && recent[0].role !== "user") recent.shift(); // Gemini expects a user message first
+    while (recent.length && recent[0].role !== "user") recent.shift();
     const contents: Content[] = [...recent, { role: "user", content: message }].map((m) => ({
       role: m.role === "user" ? "user" : "model", parts: [{ text: m.content }],
     }));
@@ -151,7 +150,7 @@ export function handleMessage(session: Session, input: string, workspace: Worksp
 export async function handleDecision(session: Session, approvalId: string, approved: boolean, workspace: Workspace, emit: Emit): Promise<void> {
   const pending = session.pending;
   if (!pending || pending.id !== approvalId) throw new Error("This request is no longer waiting for approval");
-  session.pending = undefined; // before running anything, so it can never run twice
+  session.pending = undefined;
 
   await traced("decision", { ...groups(session), approved }, async (id) => {
     const calls = pending.contents.at(-1)!.parts!.filter((p) => p.functionCall).map((p) => p.functionCall!);
@@ -191,7 +190,7 @@ async function runAgent(session: Session, id: string, run: Run, workspace: Works
         const text = response.text?.trim();
         return finish(session, id, emit, text || unfinished(run, "I couldn't come up with an answer. Try asking in another way."), run.hits);
       }
-      run.contents.push(content!); // unchanged: Gemini needs its own signatures back
+      run.contents.push(content!);
 
       const responses: (Part | null)[] = [];
       const actions: Action[] = [];
@@ -213,9 +212,9 @@ async function runAgent(session: Session, id: string, run: Run, workspace: Works
           const problem = whyNotAllowed(args, scopeFor(session.user, workspace.policy));
           if (problem) {
             responses.push(respond(call, { error: problem }));
-            continue; // never ask for approval of something that would be refused
+            continue;
           }
-          actions.push({ name: tool.name, title: tool.title, args: redactAll(args) }); // the user approves exactly this
+          actions.push({ name: tool.name, title: tool.title, args: redactAll(args) });
           responses.push(null);
         } else {
           const result = await callTool({ name: tool.name, title: tool.title, args }, session, workspace, emit);
@@ -232,7 +231,6 @@ async function runAgent(session: Session, id: string, run: Run, workspace: Works
     finish(session, id, emit, unfinished(run, "This took too many steps, so I stopped. Try a smaller request."), run.hits);
   } catch (e) {
     if (!run.performed.length) throw e;
-    // the change went through, so never let a later error hide that
     console.error(e);
     finish(session, id, emit, unfinished(run, ""));
   }

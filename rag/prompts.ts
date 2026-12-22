@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 
-// Every instruction the models get, in one place. All of them treat what users, documents
-// and tools say as data. Run the evaluations after changing one.
+/** Every instruction the models get. Run the evaluations after changing one. */
 
 export const ROUTER_PROMPT = `You sort messages sent to the internal assistant of Kestrelbyte, a company that makes a monitoring product called Pulse. You never answer them.
 

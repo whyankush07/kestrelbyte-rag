@@ -1,16 +1,6 @@
 /**
- * Step 18: rerank. Read each candidate next to the question and re-score it.
- *
- * Search compares two vectors that were made separately: the chunk was embedded
- * long before anyone asked the question. A cross-encoder reads the question and the
- * chunk TOGETHER, so it can tell "mentions laptops" from "says what to do when you
- * lose one". That is more accurate but too slow for a whole collection, so search
- * picks RERANK_CANDIDATES chunks first and the reranker only orders those.
- *
- * The final order combines both rankings. On our eval set the reranker alone lost
- * "Who is the CFO?" (it doesn't link CFO to "Chief Financial Officer" in a table),
- * which hybrid search had found. Combined, a chunk both agree on wins, and one
- * strong vote is enough to stay in.
+ * Rerank: a cross-encoder reads each candidate together with the question and re-scores it.
+ * The final order combines the search ranking and the reranker's ranking.
  *
  * The model runs locally: no API key, no quota. The first run downloads it (~90 MB).
  */
@@ -20,7 +10,7 @@ import { RERANK_MODEL } from "./config.ts";
 import type { Hit } from "./retrieval.ts";
 
 const BATCH = 32;
-const RANK_CONSTANT = 10; // lower = first places count more
+const RANK_CONSTANT = 10;
 
 async function load() {
   const [tokenizer, model] = await Promise.all([
@@ -42,7 +32,7 @@ export async function rerank(question: string, chunks: Hit[], k: number): Promis
     const batch = passages.slice(start, start + BATCH);
     const inputs = tokenizer(Array(batch.length).fill(question), { text_pair: batch, padding: true, truncation: true });
     const { logits } = await model(inputs);
-    scores.push(...Array.from(logits.data as Float32Array, Number)); // one raw score per pair
+    scores.push(...Array.from(logits.data as Float32Array, Number));
   }
   return combine(chunks, scores, k);
 }

@@ -35,8 +35,6 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-// ---------------------------------------------------------------- text
-
 /** Bold, code and [1] citations. Everything goes in as text, never as HTML. */
 function inline(text, openSource) {
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[[\d,\s]+\])/).filter(Boolean).flatMap((part) => {
@@ -65,8 +63,6 @@ function formatted(text, openSource) {
   }
   return out;
 }
-
-// ---------------------------------------------------------------- one turn
 
 function createTurn(question) {
   const trail = el("ol", { className: "trail", ariaLabel: "How this was handled" });
@@ -221,8 +217,6 @@ async function send(message) {
   await run("/api/chat", { message: message.trim() }, lastTurn);
   $("message").focus();
 }
-
-// ---------------------------------------------------------------- start
 
 async function newChat() {
   const response = await post("/api/session", info.signIn ? {} : { user: $("user").value });

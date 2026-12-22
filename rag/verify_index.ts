@@ -1,13 +1,12 @@
 /**
- * Step 12: check the index before any LLM is involved.
+ * Check that the documents are indexed correctly.
  *
  *     node rag/verify_index.ts
  *
  * 1. Counts: every document in the manifest has exactly its chunks in Qdrant.
  * 2. Payload: filter fields are present on every point.
  * 3. Sample searches: the same questions through dense (meaning) and sparse
- *    (keyword) search, side by side, with scores. No filters yet, on purpose:
- *    you should see superseded or restricted chunks show up here. Step 16 fixes that.
+ *    (keyword) search, side by side, with scores. Not filtered by access.
  */
 
 import { QdrantClient } from "@qdrant/js-client-rest";
@@ -19,7 +18,6 @@ import { countBy } from "./utils.ts";
 
 const TOP_K = 5;
 
-// [question, document that should come first]
 const SAMPLES: [string, string][] = [
   ["How many vacation days do I get in India?", "people-pto-policy-v3"],
   ["How much does the Team plan cost?", "sales-pricing-2026"],

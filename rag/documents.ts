@@ -8,9 +8,9 @@ export type Meta = Record<string, string>;
 export interface Document {
   id: string;
   title: string;
-  path: string; // relative to docs/, e.g. "people/pto-policy-v3.md"
+  path: string;
   body: string;
-  hash: string; // sha256
+  hash: string;
   meta: Meta;
   access: string[];
 }

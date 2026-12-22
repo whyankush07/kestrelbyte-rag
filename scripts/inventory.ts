@@ -1,13 +1,9 @@
 /**
- * Step 1: inventory. List every document and flag what needs a decision.
+ * List every document and flag what needs a decision.
  *
  *     node scripts/inventory.ts
  *
  * Reads docs/**\/*.md, writes reports/inventory.md and reports/inventory.csv.
- * Uses only the standard library.
- *
- * The point of an inventory is not the table itself; it's the list of questions
- * it raises for the document owners (step 3) before anything gets indexed.
  */
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,10 +18,10 @@ const REQUIRED = [
   "effective_date", "last_updated", "owner", "access", "region",
 ];
 
-const STALE_AFTER_DAYS = 365; // not updated in a year: ask the owner if it's still true
-const SHORT_WORDS = 100; // may be too thin to answer anything
-const LONG_WORDS = 1500; // will become many chunks; check it's one topic
-const NEAR_DUPLICATE = 0.35; // share of 3-word phrases two docs have in common
+const STALE_AFTER_DAYS = 365;
+const SHORT_WORDS = 100;
+const LONG_WORDS = 1500;
+const NEAR_DUPLICATE = 0.35;
 
 interface Doc {
   meta: Record<string, string>;
@@ -40,8 +36,6 @@ interface Doc {
 type Severity = "fix" | "decide" | "note";
 type Issue = [severity: Severity, document: string, message: string];
 
-// ---------------------------------------------------------------- reading
-
 function parse(file: string): Doc {
   const text = readFileSync(file, "utf-8").replace(/\r\n?/g, "\n");
   const match = /^---\n(.*?)\n---\n(.*)$/s.exec(text);
@@ -50,7 +44,6 @@ function parse(file: string): Doc {
   if (match) {
     for (const line of match[1].split("\n")) {
       const [key, ...rest] = line.split(":");
-      // drop inline comments and quotes
       meta[key.trim()] = rest.join(":").split(" #")[0].trim().replace(/^"+|"+$/g, "");
     }
     body = match[2];
@@ -60,7 +53,7 @@ function parse(file: string): Doc {
     meta,
     path: path.relative(DOCS, file).split(path.sep).join("/"),
     words: words.length,
-    tables: (body.match(/^\|[ -:|]+\|$/gm) ?? []).length, // count table separator rows
+    tables: (body.match(/^\|[ -:|]+\|$/gm) ?? []).length,
     headings: (body.match(/^#{2,} /gm) ?? []).length,
     wordSet: new Set(words),
     shingles: new Set(words.slice(2).map((_, i) => words.slice(i, i + 3).join(" "))),
@@ -68,7 +61,7 @@ function parse(file: string): Doc {
 }
 
 function today(): string {
-  return new Date().toLocaleDateString("sv-SE"); // YYYY-MM-DD in local time
+  return new Date().toLocaleDateString("sv-SE");
 }
 
 function daysSince(iso: string | undefined): number | null {
@@ -80,10 +73,8 @@ function daysSince(iso: string | undefined): number | null {
 function countBy(items: string[]): [string, number][] {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(item, (counts.get(item) ?? 0) + 1);
-  return [...counts].sort((a, b) => b[1] - a[1]); // most common first
+  return [...counts].sort((a, b) => b[1] - a[1]);
 }
-
-// ---------------------------------------------------------------- checks
 
 function findIssues(docs: Doc[]): Issue[] {
   const issues: Issue[] = [];
@@ -115,7 +106,6 @@ function findIssues(docs: Doc[]): Issue[] {
       }
     }
 
-    // region: global on the document, but sections for India and Germany inside
     if (meta.region === "global" && d.wordSet.has("india") && d.wordSet.has("germany")) {
       issues.push(["note", name, "has India and Germany sections: region differs inside the document"]);
     }
@@ -142,8 +132,6 @@ function findIssues(docs: Doc[]): Issue[] {
   }
   return issues;
 }
-
-// ---------------------------------------------------------------- report
 
 function table(rows: unknown[][], header: string[]): string[] {
   return [

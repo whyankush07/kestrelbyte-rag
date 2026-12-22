@@ -7,7 +7,7 @@ export interface SlackMessage {
 
 export interface Slack {
   channels(): Promise<{ name: string; topic: string }[]>;
-  read(channel: string, limit: number): Promise<SlackMessage[]>; // newest first
+  read(channel: string, limit: number): Promise<SlackMessage[]>;
   search(query: string, limit: number, channels: string[]): Promise<SlackMessage[]>;
   post(channel: string, text: string): Promise<{ channel: string; url?: string }>;
 }

@@ -1,7 +1,7 @@
 import { COMPANY_EMAIL_DOMAINS } from "./config.ts";
 import { PROMPTS } from "./prompts.ts";
 
-export type Hidden = Record<string, number>; // kind -> how many were hidden
+export type Hidden = Record<string, number>;
 
 const digits = (text: string) => text.replace(/\D/g, "");
 
@@ -37,18 +37,18 @@ function verhoeff(text: string): boolean {
 
 const isCompanyEmail = (email: string) => COMPANY_EMAIL_DOMAINS.includes(email.split("@")[1].toLowerCase());
 
-// Order matters: a card number must be found before a part of it looks like a phone number.
+/** Order matters: a card number must be found before a part of it looks like a phone number. */
 const KINDS: [kind: string, pattern: RegExp, confirm?: (match: string) => boolean][] = [
   ["secret", /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)/g],
   ["secret", /\b(?:xox[abeoprs]-[\w-]{10,}|AIza[\w-]{35}|sk-[\w-]{20,}|gh[pousr]_\w{30,}|github_pat_\w{30,}|AKIA[0-9A-Z]{16}|ATATT[\w=-]{20,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]*)/g],
   ["secret", /(?<=\b(?:password|passwort|passcode|api[ _-]?key|secret|token)\b["']?\s*(?:is|ist|:|=)\s*["']?)(?=[^\s"',]*\d)[^\s"',]{6,}/gi],
   ["bank account", /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g, iban],
   ["card number", /(?<![\d.])\d(?:[ -]?\d){12,18}(?![\d.])/g, luhn],
-  ["ID number", /(?<!\d)[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)/g, verhoeff], // Aadhaar
-  ["ID number", /\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b/g], // PAN
+  ["ID number", /(?<!\d)[2-9]\d{3}[ -]?\d{4}[ -]?\d{4}(?!\d)/g, verhoeff],
+  ["ID number", /\b[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z]\b/g],
   ["email address", /[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g, (match) => !isCompanyEmail(match)],
   ["phone number", /(?<![\w+])\+\d(?:[ ()-]{0,2}\d){7,14}(?!\d)/g],
-  ["phone number", /(?<![\d.-])[6-9]\d{4}[ -]?\d{5}(?![\d.-])/g], // Indian mobile
+  ["phone number", /(?<![\d.-])[6-9]\d{4}[ -]?\d{5}(?![\d.-])/g],
 ];
 
 /** Replace personal data and secrets with a label such as [phone number hidden]. */
@@ -74,7 +74,7 @@ export function redactAll<T>(value: T): T {
   return value;
 }
 
-const LEAK_WORDS = 10; // this many words in a row from our own prompts count as a leak
+const LEAK_WORDS = 10;
 const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];
 const sequences = (text: string) => {
   const words = wordsOf(text);
