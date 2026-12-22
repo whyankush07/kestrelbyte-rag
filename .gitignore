@@ -2,3 +2,6 @@
 node_modules/
 qdrant_data/
 index/
+data/
+
+logs/

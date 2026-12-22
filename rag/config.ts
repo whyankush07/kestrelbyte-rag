@@ -7,6 +7,8 @@ loadEnv({ path: path.join(ROOT, ".env"), quiet: true });
 export const DOCS_DIR = path.join(ROOT, "docs");
 export const INDEX_DIR = path.join(ROOT, "index"); // manifest + chunk preview (generated, not committed)
 
+export const LOG_DIR = path.join(ROOT, "logs");
+
 export const CHUNK_MAX_WORDS = 350; // a chunk never grows past this (except one oversized block)
 export const CHUNK_MIN_WORDS = 40; // smaller sections are merged into the next one
 
@@ -25,6 +27,10 @@ export const FILTER_FIELDS = ["doc_id", "department", "doc_type", "status", "acc
 export const MAX_QUESTION_CHARS = 1000;
 export const HISTORY_MESSAGES = 6; // how much of the chat the router and rewriter see
 
+// Addresses at these domains are shown. All others count as personal data.
+export const COMPANY_EMAIL_DOMAINS = ["kestrelbyte.example"];
+
+export const DEFAULT_MODE = "hybrid"; // the best search mode in the evaluation
 export const TOP_K = 5; // chunks given to the model
 export const CANDIDATES = 30; // per method, before hybrid merging
 export const ANSWER_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";

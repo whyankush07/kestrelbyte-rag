@@ -10,11 +10,12 @@
 
 import { QdrantClient, type Schemas } from "@qdrant/js-client-rest";
 import {
-  CANDIDATES, COLLECTION, DENSE_VECTOR, QDRANT_URL, RERANK_CANDIDATES, SPARSE_VECTOR, TOP_K,
+  CANDIDATES, COLLECTION, DEFAULT_MODE, DENSE_VECTOR, QDRANT_URL, RERANK_CANDIDATES, SPARSE_VECTOR, TOP_K,
 } from "./config.ts";
 import { embed } from "./embeddings.ts";
 import type { Payload } from "./index.ts";
 import * as sparse from "./sparse.ts";
+import { span } from "./trace.ts";
 import type { User } from "./users.ts";
 
 export const MODES = ["dense", "sparse", "hybrid", "rerank"] as const;
@@ -52,7 +53,7 @@ function accessFilter(user: User): Schemas["Filter"] {
 export async function search(
   question: string,
   user: User,
-  mode: Mode = "dense",
+  mode: Mode = DEFAULT_MODE,
   k: number = TOP_K,
   vector?: number[],
 ): Promise<Hit[]> {
@@ -84,6 +85,10 @@ export async function search(
       limit: k,
     };
   }
-  const result = await database().query(COLLECTION, { ...request, with_payload: true });
-  return result.points.map((point) => ({ ...(point.payload as unknown as Payload), score: point.score }));
+  return span("search", async (details) => {
+    const result = await database().query(COLLECTION, { ...request, with_payload: true });
+    const hits = result.points.map((point) => ({ ...(point.payload as unknown as Payload), score: point.score }));
+    Object.assign(details, { mode, chunks: hits.map((h) => h.chunk_id) });
+    return hits;
+  });
 }

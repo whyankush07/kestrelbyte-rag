@@ -10,7 +10,7 @@
  *
  * Results are saved to eval/results/<mode>.json after every question.
  *
- * Not scored yet: correctness by an LLM judge.
+ *     node rag/evaluate.ts --judge                       # also let the model compare answers with the reference
  */
 
 import { createHash } from "node:crypto";
@@ -18,14 +18,16 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { parse } from "yaml";
+import { z } from "zod";
 import { type Answer, answer } from "./answer.ts";
-import { ANSWER_MODEL, EMBED_DIM, EMBED_MODEL, INDEX_DIR, ROOT, TOP_K } from "./config.ts";
-import { client, embed } from "./embeddings.ts";
+import { ANSWER_MODEL, DEFAULT_MODE, EMBED_DIM, EMBED_MODEL, INDEX_DIR, ROOT, TOP_K } from "./config.ts";
+import { embed } from "./embeddings.ts";
 import type { Message } from "./history.ts";
 import { type Prepared, prepare, REFUSALS } from "./prepare.ts";
 import { type Hit, isMode, MODES, search } from "./retrieval.ts";
-import { REWRITE_PROMPT } from "./rewrite.ts";
-import { type Route, ROUTER_PROMPT } from "./router.ts";
+import { askJson, client } from "./llm.ts";
+import { JUDGE_PROMPT, REWRITE_PROMPT, ROUTER_PROMPT } from "./prompts.ts";
+import type { Route } from "./router.ts";
 import { loadUsers } from "./users.ts";
 import { fail, readText } from "./utils.ts";
 
@@ -33,6 +35,10 @@ const QUESTIONS = path.join(ROOT, "eval", "questions.yaml");
 const RESULTS = path.join(ROOT, "eval", "results");
 const VECTOR_CACHE = path.join(INDEX_DIR, "question_vectors.json");
 const PREPARED_CACHE = path.join(INDEX_DIR, "prepared_questions.json");
+
+const VERDICTS = ["correct", "partly", "wrong"] as const;
+type Verdict = (typeof VERDICTS)[number];
+const Judgement = z.object({ reason: z.string().describe("one short sentence"), verdict: z.enum(VERDICTS) });
 
 interface Question {
   id: string;
@@ -46,6 +52,7 @@ interface Question {
   forbidden_docs: string[];
   must_include: string[];
   must_not_include: string[];
+  expected_answer: string;
 }
 
 interface Row {
@@ -65,6 +72,8 @@ interface Row {
   answered?: boolean;
   problems?: string[];
   passed?: boolean;
+  verdict?: Verdict; // from the judge
+  verdict_reason?: string;
 }
 
 // ---------------------------------------------------------------- scoring
@@ -111,6 +120,14 @@ function scoreAnswer(q: Question, result: Answer) {
   problems.push(...q.must_not_include.filter((s) => contains(result.text, s)).map((s) => `contains '${s}'`));
   if (result.invalidCitations.length) problems.push(`invalid citations [${result.invalidCitations.join(", ")}]`);
   return { answer: result.text, answered: result.answered, problems, passed: !problems.length };
+}
+
+/** Exact words are a strict test. The judge compares meaning, but it's a model, so read both. */
+async function judge(q: Question, answer: string): Promise<Pick<Row, "verdict" | "verdict_reason">> {
+  const reference = `${q.expected_answer}${q.should_refuse ? " (The assistant should decline.)" : ""}`;
+  const { verdict, reason } = await askJson("judge", Judgement, JUDGE_PROMPT,
+    `<question>\n${q.question}\n</question>\n\n<reference>\n${reference}\n</reference>\n\n<answer>\n${answer}\n</answer>`);
+  return { verdict, verdict_reason: reason };
 }
 
 // ---------------------------------------------------------------- report
@@ -160,6 +177,13 @@ function report(rows: Row[]): void {
       console.log(`  ${r.id} [${r.category}] ${r.question.slice(0, 60)}\n      ${r.problems!.join("; ")}`);
     }
   }
+}
+
+function reportVerdicts(rows: Row[]): void {
+  const judged = rows.filter((r) => r.verdict);
+  if (!judged.length) return;
+  console.log(`\nJudge: ${VERDICTS.map((v) => `${judged.filter((r) => r.verdict === v).length} ${v}`).join(", ")}`);
+  for (const r of judged.filter((r) => r.verdict !== "correct")) console.log(`  ${r.id} ${r.verdict}: ${r.verdict_reason}`);
 }
 
 /** Print route accuracy and every wrong route. */
@@ -223,10 +247,11 @@ async function questionVectors(texts: string[]): Promise<Map<string, number[]>> 
 async function main(): Promise<void> {
   const { values: args } = parseArgs({
     options: {
-      mode: { type: "string", default: "dense" },
+      mode: { type: "string", default: DEFAULT_MODE },
       "retrieval-only": { type: "boolean", default: false },
       "routes-only": { type: "boolean", default: false },
       only: { type: "string" }, // comma-separated question ids
+      judge: { type: "boolean", default: false },
       workers: { type: "string", default: "4" }, // answers generated at the same time
       resume: { type: "boolean", default: false }, // keep answers already in the results file
     },
@@ -281,7 +306,8 @@ async function main(): Promise<void> {
     // reuse only if the model saw the same question and chunks
     const same = old?.route === row.route && old?.search_question === row.search_question;
     if (old?.passed !== undefined && same && old.chunks.join("\n") === row.chunks.join("\n")) {
-      Object.assign(row, { answer: old.answer, answered: old.answered, problems: old.problems, passed: old.passed });
+      Object.assign(row, { answer: old.answer, answered: old.answered, problems: old.problems, passed: old.passed, verdict: old.verdict, verdict_reason: old.verdict_reason });
+      if (args.judge && !old.verdict) todo.push(q);
     } else {
       todo.push(q);
     }
@@ -305,14 +331,18 @@ async function main(): Promise<void> {
       if (!ready) return; // routing failed, already reported
       const chunks = chunksFor.get(q.id)!;
       try {
-        const result: Answer =
-          ready.route === "doc_question"
-            ? await answer(ready.question, users[q.user], mode, chunks)
-            : { text: REFUSALS[ready.route], answered: false, chunks: [], cited: [], invalidCitations: [] };
-        Object.assign(rows.get(q.id)!, scoreAnswer(q, result));
+        const row = rows.get(q.id)!;
+        if (row.passed === undefined) {
+          const result: Answer =
+            ready.route === "doc_question" || ready.route === "tool_task"
+              ? await answer(ready.question, users[q.user], mode, chunks)
+              : { text: REFUSALS[ready.route], answered: false, hidden: {}, chunks: [], cited: [], invalidCitations: [] };
+          Object.assign(row, scoreAnswer(q, result));
+        }
+        if (args.judge) Object.assign(row, await judge(q, row.answer!));
       } catch (e) {
         // usually the free tier's daily limit
-        console.log(`  ${q.id} no answer: ${String(e).slice(0, 120)}`);
+        console.log(`  ${q.id} not finished: ${String(e).slice(0, 120)}`);
         return;
       }
       console.log(`  ${q.id} ${rows.get(q.id)!.passed ? "pass" : "FAIL"}`);
@@ -324,6 +354,7 @@ async function main(): Promise<void> {
     console.log(`\n${questions.length - saved.length} questions have no answer yet. Continue later with --resume.`);
   }
   if (saved.length) report(saved);
+  reportVerdicts(saved);
   if (!retrievalOnly) reportRoutes(questions, prepared);
   console.log(`\nSaved to ${path.relative(ROOT, file).split(path.sep).join("/")}`);
 }

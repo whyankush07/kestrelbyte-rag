@@ -1,0 +1,26 @@
+# Who may see and do what. Restart the app after changing it.
+#
+# Groups: all, people, finance, engineering, support, sales, leadership.
+# Everyone who can sign in should have "all". A document, channel or project is open to a
+# person who has at least one of its groups. Anything not listed here is closed to everyone.
+
+# People who sign in with OAuth, by email address.
+users:
+  # asha@kestrelbyte.example: {access: [all, engineering], region: india}
+
+# Everyone else with an address at these domains.
+domains:
+  # kestrelbyte.example: {access: [all], region: null}
+
+# read: may read and search. write: may post, create and comment (after approving it).
+slack:
+  announcements: {read: [all], write: [leadership, people]}
+  ask-finance:   {read: [all], write: [all]}
+  ask-people:    {read: [all], write: [all]}
+  incidents:     {read: [all], write: [engineering, support, leadership]}
+  it-help:       {read: [all], write: [all]}
+  product:       {read: [all], write: [all]}
+
+jira:
+  OPS:   {read: [all], write: [all]}
+  PULSE: {read: [all], write: [engineering, support, leadership]}

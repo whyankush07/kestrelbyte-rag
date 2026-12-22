@@ -11,5 +11,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["rag", "scripts"]
+  "include": ["rag", "scripts", "mcp", "tests", "app"]
 }
