@@ -1,5 +1,5 @@
 /**
- * Step 7: chunk by structure.
+ * Split documents into chunks by structure.
  *
  * 1. Split each document at its ## and ### headings into sections.
  * 2. Split each section into blocks: paragraphs, tables, code blocks.
@@ -19,11 +19,11 @@ import { words } from "./utils.ts";
 const HEADING = /^(#{1,6}) +(.*)$/;
 
 export interface Chunk {
-  id: string; // "people-pto-policy-v3#2": stable, used for citations and point ids
+  id: string;
   doc: Document;
   index: number;
-  headings: string[]; // e.g. ["Carrying days over"]
-  text: string; // the Markdown shown to the model and the user
+  headings: string[];
+  text: string;
   region: string;
 }
 
@@ -37,8 +37,6 @@ export function embeddingText(chunk: Chunk): string {
   const path = chunk.headings.join(" > ");
   return path ? `${chunk.doc.title}\n${path}\n\n${chunk.text}` : `${chunk.doc.title}\n\n${chunk.text}`;
 }
-
-// ---------------------------------------------------------------- 1. sections
 
 /** Return [headingPath, sectionText]. The # title line is dropped (we add the title ourselves). */
 export function splitSections(body: string): Section[] {
@@ -55,11 +53,11 @@ export function splitSections(body: string): Section[] {
     if (line.startsWith("```")) inCode = !inCode;
     const match = inCode ? null : HEADING.exec(line);
     const level = match ? match[1].length : 0;
-    if (level === 1) continue; // document title
+    if (level === 1) continue;
     if (level === 2 || level === 3) {
       flush();
       path = [...path.slice(0, level - 2), match![2].trim()];
-      lines = [line]; // keep the heading inside the chunk text
+      lines = [line];
     } else {
       lines.push(line);
     }
@@ -67,8 +65,6 @@ export function splitSections(body: string): Section[] {
   flush();
   return sections;
 }
-
-// ---------------------------------------------------------------- 2. blocks
 
 export function splitBlocks(text: string): Block[] {
   const lines = text.split("\n");
@@ -114,8 +110,6 @@ export function splitTable(table: string, maxWords: number): string[] {
   return pieces;
 }
 
-// ---------------------------------------------------------------- 3. packing
-
 export function pack(blocks: Block[], maxWords: number): string[] {
   const pieces = blocks.flatMap(([kind, text]) =>
     kind === "table" && countWords(text) > maxWords ? splitTable(text, maxWords) : [text],
@@ -133,8 +127,6 @@ export function pack(blocks: Block[], maxWords: number): string[] {
   return chunks;
 }
 
-// ---------------------------------------------------------------- 4 + 5. putting it together
-
 export function regionFor(headings: string[], fallback: string): string {
   const path = headings.join(" ").toLowerCase();
   if (path.includes("india") && !path.includes("germany")) return "india";
@@ -145,12 +137,10 @@ export function regionFor(headings: string[], fallback: string): string {
 const joinHeadings = (first: string[], second: string[]) => [...first, ...second.filter((h) => !first.includes(h))];
 
 export function chunkDocument(doc: Document): Chunk[] {
-  // sections -> [headings, text] pieces no bigger than the max
   const pieces: Section[] = splitSections(doc.body).flatMap(([headings, text]) =>
     pack(splitBlocks(text), CHUNK_MAX_WORDS).map((part): Section => [headings, part]),
   );
 
-  // merge small pieces forward
   const merged: Section[] = [];
   let carry: Section | null = null;
   for (let [headings, text] of pieces) {
@@ -168,7 +158,6 @@ export function chunkDocument(doc: Document): Chunk[] {
     else merged.push([headings, text]);
   }
   if (carry) {
-    // a small piece at the very end: attach it to the previous chunk if it fits
     const last = merged.at(-1);
     if (last && countWords(`${last[1]}\n\n${carry[1]}`) <= CHUNK_MAX_WORDS) {
       merged[merged.length - 1] = [joinHeadings(last[0], carry[0]), `${last[1]}\n\n${carry[1]}`];

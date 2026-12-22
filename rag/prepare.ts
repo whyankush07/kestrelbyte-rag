@@ -8,10 +8,10 @@ import { span } from "./trace.ts";
 
 export interface Prepared {
   route: Route;
-  message: string; // what the user wrote, without personal data. Use this from here on
-  question: string; // standalone: this is what we search for and answer
-  hidden: Hidden; // personal data removed from the message
-  reason?: string; // why the guard blocked it
+  message: string;
+  question: string;
+  hidden: Hidden;
+  reason?: string;
 }
 
 export const REFUSALS: Record<Exclude<Route, "doc_question" | "tool_task">, string> = {

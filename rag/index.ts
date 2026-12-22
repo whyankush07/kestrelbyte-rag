@@ -1,5 +1,5 @@
 /**
- * Steps 9-11: create the Qdrant collection and load chunks, incrementally.
+ * Create the Qdrant collection and load chunks, incrementally.
  *
  *     node rag/index.ts --dry-run   # chunk only: writes index/chunks.md to inspect, no API or Qdrant
  *     node rag/index.ts             # embed and load only documents that changed
@@ -52,8 +52,6 @@ export type Payload = {
   last_updated: string | null;
 };
 
-// ---------------------------------------------------------------- step 9: the collection
-
 async function createCollection(qdrant: QdrantClient): Promise<void> {
   await qdrant.createCollection(COLLECTION, {
     vectors: { [DENSE_VECTOR]: { size: EMBED_DIM, distance: "Cosine" } },
@@ -74,7 +72,7 @@ export function pointId(chunkId: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** Everything later steps need: filters (step 16), prompt text and citations (step 19). */
+/** The payload used for filters, prompt text and citations. */
 function payload(chunk: Chunk): Payload {
   const meta = chunk.doc.meta;
   return {
@@ -88,14 +86,12 @@ function payload(chunk: Chunk): Payload {
     doc_type: meta.doc_type ?? null,
     status: meta.status ?? null,
     superseded_by: meta.superseded_by ?? null,
-    access: chunk.doc.access, // a list: a user may see the chunk if they share any group
+    access: chunk.doc.access,
     region: chunk.region,
     effective_date: meta.effective_date ?? null,
     last_updated: meta.last_updated ?? null,
   };
 }
-
-// ---------------------------------------------------------------- manifest
 
 export function loadManifest(): Manifest | null {
   return existsSync(MANIFEST) ? (JSON.parse(readText(MANIFEST)) as Manifest) : null;
@@ -111,7 +107,7 @@ function saveManifest(manifest: Manifest): void {
   writeFileSync(MANIFEST, JSON.stringify(manifest, null, 2), "utf-8");
 }
 
-/** index/chunks.md: read this to judge the chunking with your own eyes. */
+/** Write index/chunks.md, a readable preview of all chunks. */
 function writePreview(chunks: Chunk[]): void {
   mkdirSync(INDEX_DIR, { recursive: true });
   const out = [`# Chunk preview: ${chunks.length} chunks`, ""];
@@ -124,8 +120,6 @@ function writePreview(chunks: Chunk[]): void {
   }
   writeFileSync(path.join(INDEX_DIR, "chunks.md"), out.join("\n"), "utf-8");
 }
-
-// ---------------------------------------------------------------- step 10: loading
 
 async function main(): Promise<void> {
   const { values: args } = parseArgs({
@@ -151,7 +145,6 @@ async function main(): Promise<void> {
     manifest = null;
   }
 
-  // BM25 needs the average chunk length; keep it fixed between incremental runs.
   const avgLength = manifest?.avg_length || sparse.averageLength(allChunks.map(embeddingText));
   const known = manifest?.docs ?? {};
 
@@ -160,12 +153,10 @@ async function main(): Promise<void> {
   const removed = Object.keys(known).filter((id) => !current.has(id));
   console.log(`${changed.length} new or changed, ${removed.length} removed, ${docs.length - changed.length} unchanged`);
 
-  // delete old chunks of changed and removed documents
   for (const docId of [...removed, ...changed.filter((d) => d.id in known).map((d) => d.id)]) {
     await qdrant.delete(COLLECTION, { wait: true, filter: { must: [{ key: "doc_id", match: { value: docId } }] } });
   }
 
-  // embed and load new chunks
   const newChunks = changed.flatMap((d) => chunksByDoc.get(d.id)!);
   if (newChunks.length) {
     console.log(`Embedding ${newChunks.length} chunks with ${EMBED_MODEL} (${EMBED_DIM} dims)...`);

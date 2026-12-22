@@ -4,7 +4,7 @@ import { checkChannel, matchScore, request, type Slack, type SlackMessage, ToolE
 type Settings = NonNullable<ReturnType<typeof slackSettings>>;
 type Reply = { ok: boolean; error?: string } & Record<string, any>;
 
-const SEARCH_DEPTH = 200; // messages read per channel when searching
+const SEARCH_DEPTH = 200;
 
 export function realSlack({ token, channels: allowed }: Settings): Slack {
   async function api(method: string, params: Record<string, string>, post = false): Promise<Reply> {
@@ -73,7 +73,6 @@ export function realSlack({ token, channels: allowed }: Settings): Slack {
     channels: async () => [...await directory()].map(([name, { topic }]) => ({ name, topic })),
     read,
     async search(query, limit, channels) {
-      // Slack's own search needs a user token, so look through the recent messages instead
       const all: SlackMessage[] = [];
       for (const name of (await directory()).keys()) if (channels.includes(name)) all.push(...await read(name, SEARCH_DEPTH));
       return all
@@ -85,7 +84,6 @@ export function realSlack({ token, channels: allowed }: Settings): Slack {
     },
     async post(channel, text) {
       const { name, id } = await resolve(channel);
-      // escaped, so text like <!channel> can't notify everyone
       const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       const { ts } = await api("chat.postMessage", { channel: id, text: safe }, true);
       const link = await api("chat.getPermalink", { channel: id, message_ts: ts }).catch(() => null);

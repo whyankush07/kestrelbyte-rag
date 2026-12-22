@@ -63,7 +63,7 @@ for (const text of [
   "Mail people@kestrelbyte.example",
   "OPS-212 and ticket 48213, on 2026-12-22",
   "₹32 to 48 lakh, or 3200000 INR",
-  "Order 1234 5678 9012 3456", // fails the card checksum
+  "Order 1234 5678 9012 3456",
   "How do I reset my password?",
   "The password must have 12 characters",
   "http.server.duration > 1500 at 10.0.12.34",

@@ -1,7 +1,7 @@
 /**
- * Steps 16-18: filter by what the user may see, search, then optionally rerank.
+ * Search only what the user may see, then optionally rerank.
  *
- * Search modes, so the eval can compare them:
+ * Search modes:
  *     dense    meaning only (the baseline)
  *     sparse   keywords only
  *     hybrid   both, merged by rank (Reciprocal Rank Fusion)
@@ -32,16 +32,14 @@ function database(): QdrantClient {
 }
 
 /**
- * Qdrant applies this DURING the search, so a chunk that fails it can never be returned.
- *
- * Region is deliberately not here. It isn't a secret, and a Berlin employee may
- * well ask about India. The user's region goes into the prompt instead.
+ * Limits a search to current documents the user may see. Qdrant applies it during the search.
+ * Region isn't filtered: it goes into the prompt instead.
  */
 function accessFilter(user: User): Schemas["Filter"] {
   return {
     must: [
-      { key: "access", match: { any: [...user.access] } }, // shares at least one group
-      { key: "status", match: { value: "current" } }, // no superseded versions
+      { key: "access", match: { any: [...user.access] } },
+      { key: "status", match: { value: "current" } },
     ],
   };
 }
@@ -59,7 +57,7 @@ export async function search(
 ): Promise<Hit[]> {
   if (!isMode(mode)) throw new Error(`mode must be one of ${MODES.join(", ")}`);
   if (mode === "rerank") {
-    const { rerank } = await import("./rerank.ts"); // imported here: loading the model runtime is slow
+    const { rerank } = await import("./rerank.ts");
     return rerank(question, await search(question, user, "hybrid", RERANK_CANDIDATES, vector), k);
   }
   if (mode !== "sparse" && !vector) [vector] = await embed([question], "RETRIEVAL_QUERY");
@@ -67,8 +65,6 @@ export async function search(
 
   let request: Schemas["QueryRequest"];
   if (mode === "hybrid") {
-    // The filter goes inside each prefetch: filtering after merging would
-    // let forbidden chunks use up candidate places.
     request = {
       prefetch: [
         { query: vector!, using: DENSE_VECTOR, filter: allowed, limit: CANDIDATES },

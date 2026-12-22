@@ -1,5 +1,5 @@
 /**
- * Step 21: run the eval set and print scores per category.
+ * Run the eval set and print scores per category.
  *
  *     node rag/evaluate.ts --retrieval-only              # search only: fast, no answers generated
  *     node rag/evaluate.ts --retrieval-only --mode hybrid
@@ -60,7 +60,7 @@ interface Row {
   category: string;
   user: string;
   question: string;
-  search_question?: string; // set when a follow-up was rewritten
+  search_question?: string;
   route?: Route;
   chunks: string[];
   recall: number | null;
@@ -72,11 +72,9 @@ interface Row {
   answered?: boolean;
   problems?: string[];
   passed?: boolean;
-  verdict?: Verdict; // from the judge
+  verdict?: Verdict;
   verdict_reason?: string;
 }
-
-// ---------------------------------------------------------------- scoring
 
 /** Case-insensitive search. Numbers must match whole: "24" is not found in "2024". */
 export function contains(text: string, phrase: string): boolean {
@@ -92,8 +90,6 @@ function scoreRetrieval(q: Question, chunks: Hit[]) {
   const found = chunks.map((c) => c.doc_id);
   const relevant = q.relevant_docs;
   const first = found.findIndex((doc) => relevant.includes(doc)) + 1;
-  // Recall only asks "was the right document found?". Facts asks "is the needed text in
-  // the chunks the model will read?", which catches the right document but wrong section.
   const facts = q.should_refuse ? [] : q.must_include;
   const text = chunks.map((c) => `${c.title}\n${c.text}`).join("\n");
   const missing = facts.filter((f) => !contains(text, f));
@@ -129,8 +125,6 @@ async function judge(q: Question, answer: string): Promise<Pick<Row, "verdict" |
     `<question>\n${q.question}\n</question>\n\n<reference>\n${reference}\n</reference>\n\n<answer>\n${answer}\n</answer>`);
   return { verdict, verdict_reason: reason };
 }
-
-// ---------------------------------------------------------------- report
 
 function mean(values: (number | null)[]): string {
   const present = values.filter((v) => v !== null);
@@ -197,8 +191,6 @@ function reportRoutes(questions: Question[], prepared: Map<string, Prepared>): v
   }
 }
 
-// ---------------------------------------------------------------- main
-
 /** Run `job` on every item, a few at a time. */
 async function inParallel<T>(items: T[], workers: number, job: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
@@ -220,7 +212,7 @@ async function prepareQuestions(questions: Question[], workers: number): Promise
     try {
       const result = cache[key] ?? (await prepare(q.question, q.history));
       prepared.set(q.id, result);
-      if (cache[key] || result.reason) return; // the guard is free and may change, so don't remember its verdict
+      if (cache[key] || result.reason) return;
       cache[key] = result;
       writeFileSync(PREPARED_CACHE, JSON.stringify(cache), "utf-8");
     } catch (e) {
@@ -250,10 +242,10 @@ async function main(): Promise<void> {
       mode: { type: "string", default: DEFAULT_MODE },
       "retrieval-only": { type: "boolean", default: false },
       "routes-only": { type: "boolean", default: false },
-      only: { type: "string" }, // comma-separated question ids
+      only: { type: "string" },
       judge: { type: "boolean", default: false },
-      workers: { type: "string", default: "4" }, // answers generated at the same time
-      resume: { type: "boolean", default: false }, // keep answers already in the results file
+      workers: { type: "string", default: "4" },
+      resume: { type: "boolean", default: false },
     },
   });
   const { mode } = args;
@@ -285,12 +277,10 @@ async function main(): Promise<void> {
     `${questions.length} questions, mode ${mode}, top ${TOP_K}` +
       (retrievalOnly ? "" : `, answers by ${ANSWER_MODEL}`),
   );
-  // A search-only run needs the model just for the follow-ups.
   const prepared = await prepareQuestions(retrievalOnly ? questions.filter((q) => q.history) : questions, workers);
   const searchFor = (q: Question) => prepared.get(q.id)?.question ?? q.question;
   const vectors = mode !== "sparse" ? await questionVectors(questions.map(searchFor)) : null;
 
-  // Search first: it's fast and has no quota.
   const rows = new Map<string, Row>();
   const chunksFor = new Map<string, Hit[]>();
   const todo: Question[] = [];
@@ -303,7 +293,6 @@ async function main(): Promise<void> {
       ...scoreRetrieval(q, chunks),
     };
     const old = done.get(q.id);
-    // reuse only if the model saw the same question and chunks
     const same = old?.route === row.route && old?.search_question === row.search_question;
     if (old?.passed !== undefined && same && old.chunks.join("\n") === row.chunks.join("\n")) {
       Object.assign(row, { answer: old.answer, answered: old.answered, problems: old.problems, passed: old.passed, verdict: old.verdict, verdict_reason: old.verdict_reason });
@@ -325,10 +314,10 @@ async function main(): Promise<void> {
   };
 
   if (!retrievalOnly && todo.length) {
-    client(); // create it once before the workers start
+    client();
     await inParallel(todo, workers, async (q) => {
       const ready = prepared.get(q.id);
-      if (!ready) return; // routing failed, already reported
+      if (!ready) return;
       const chunks = chunksFor.get(q.id)!;
       try {
         const row = rows.get(q.id)!;
@@ -341,7 +330,6 @@ async function main(): Promise<void> {
         }
         if (args.judge) Object.assign(row, await judge(q, row.answer!));
       } catch (e) {
-        // usually the free tier's daily limit
         console.log(`  ${q.id} not finished: ${String(e).slice(0, 120)}`);
         return;
       }

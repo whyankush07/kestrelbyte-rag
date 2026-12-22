@@ -121,7 +121,7 @@ function createServer(): McpServer {
   }, (args, ctx) => run(async () => {
     const { read } = (await scopeOf(ctx)).projects;
     const issue = await jira.get(checkIssueKey(args.key, read));
-    checkIssueKey(issue.key, read); // an old key can lead to an issue that moved elsewhere
+    checkIssueKey(issue.key, read);
     return issue;
   }));
 

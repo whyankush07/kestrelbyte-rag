@@ -1,5 +1,5 @@
 /**
- * Step 19: answer from the retrieved chunks, with citations.
+ * Answer from the retrieved chunks, with citations.
  *
  *     node rag/answer.ts "How many days can I carry over?" --as employee_in
  *     node rag/answer.ts "What does KB-4021 mean?" --mode hybrid --show-prompt
@@ -18,7 +18,7 @@ import { type Hit, isMode, type Mode, MODES, search } from "./retrieval.ts";
 import { loadUsers, type User } from "./users.ts";
 import { fail, today } from "./utils.ts";
 
-/** The shape Gemini must reply in, so we never have to guess whether it refused. */
+/** The shape Gemini must reply in. */
 const ModelReply = z.object({
   answered: z.boolean().describe("true only if the sources contain the answer"),
   answer: z.string().describe("the reply shown to the user, with [n] citations"),
@@ -27,10 +27,10 @@ const ModelReply = z.object({
 export interface Answer {
   text: string;
   answered: boolean;
-  hidden: Hidden; // personal data removed from the text
+  hidden: Hidden;
   chunks: Hit[];
-  cited: number[]; // valid source numbers used in the text
-  invalidCitations: number[]; // numbers that match no source
+  cited: number[];
+  invalidCitations: number[];
 }
 
 /** The numbered sources, as the model reads them. */
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
       as: { type: "string", default: "employee_any" },
       mode: { type: "string", default: DEFAULT_MODE },
       "show-prompt": { type: "boolean", default: false },
-      history: { type: "string", multiple: true, default: [] }, // oldest first: user, assistant, user, ...
+      history: { type: "string", multiple: true, default: [] },
       help: { type: "boolean", short: "h", default: false },
     },
   });

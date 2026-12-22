@@ -22,7 +22,7 @@ function read<T extends { time: string }>(file: string): T[] {
     try {
       return [JSON.parse(line) as T];
     } catch {
-      return []; // blank, or cut off when the app was stopped
+      return [];
     }
   }).filter((entry) => entry.time >= since);
 }
