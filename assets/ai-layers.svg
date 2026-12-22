@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1370" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">The 8 layers of the AI system</title>
+  <desc id="d">A question passes down through seven stacked layers: Guardrails, RBAC + OAuth, Cache + router, System prompt, RAG, MCP tools, LLM API call. A cited answer comes out, and an eighth layer, Evals, tests them all.</desc>
+  <rect width="1200" height="1370" rx="28" fill="#10273F"/>
+  <rect x="346" y="948" width="8" height="126" fill="#fff"/>
+
+  <g>
+    <polygon points="100,1250 350,1310 350,1332 100,1272" fill="#b05f84"/>
+    <polygon points="600,1250 350,1310 350,1332 600,1272" fill="#7f4560"/>
+    <polygon points="350,1190 600,1250 350,1310 100,1250" fill="#F584B8"/>
+    <polyline points="100,1250 350,1310 600,1250" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="1250" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="1250" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="1138" width="8" height="112" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,948 350,1008 350,1030 100,970" fill="#8260b2"/>
+    <polygon points="600,948 350,1008 350,1030 600,970" fill="#5e4680"/>
+    <polygon points="350,888 600,948 350,1008 100,948" fill="#B486F7"/>
+    <polyline points="100,948 350,1008 600,948" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="948" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="948" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="830" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,830 350,890 350,912 100,852" fill="#506bb8"/>
+    <polygon points="600,830 350,890 350,912 600,852" fill="#3a4d85"/>
+    <polygon points="350,770 600,830 350,890 100,830" fill="#6F95FF"/>
+    <polyline points="100,830 350,890 600,830" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="830" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="830" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="712" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,712 350,772 350,794 100,734" fill="#2d8b9a"/>
+    <polygon points="600,712 350,772 350,794 600,734" fill="#21646f"/>
+    <polygon points="350,652 600,712 350,772 100,712" fill="#3FC1D6"/>
+    <polyline points="100,712 350,772 600,712" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="712" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="712" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="594" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,594 350,654 350,676 100,616" fill="#44986f"/>
+    <polygon points="600,594 350,654 350,676 600,616" fill="#316e50"/>
+    <polygon points="350,534 600,594 350,654 100,594" fill="#5FD39A"/>
+    <polyline points="100,594 350,654 600,594" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="594" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="594" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="476" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,476 350,536 350,558 100,498" fill="#9c9b3c"/>
+    <polygon points="600,476 350,536 350,558 600,498" fill="#71702c"/>
+    <polygon points="350,416 600,476 350,536 100,476" fill="#D9D754"/>
+    <polyline points="100,476 350,536 600,476" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="476" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="476" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="358" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,358 350,418 350,440 100,380" fill="#b88233"/>
+    <polygon points="600,358 350,418 350,440 600,380" fill="#855e25"/>
+    <polygon points="350,298 600,358 350,418 100,358" fill="#FFB547"/>
+    <polyline points="100,358 350,418 600,358" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="358" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="358" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="240" width="8" height="118" fill="#fff"/>
+  </g>
+  <g>
+    <polygon points="100,240 350,300 350,322 100,262" fill="#b85840"/>
+    <polygon points="600,240 350,300 350,322 600,262" fill="#853f2e"/>
+    <polygon points="350,180 600,240 350,300 100,240" fill="#FF7A59"/>
+    <polyline points="100,240 350,300 600,240" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+    <ellipse cx="350" cy="240" rx="44" ry="11" fill="#fff" fill-opacity=".45"/>
+    <ellipse cx="350" cy="240" rx="22" ry="5.5" fill="#fff"/>
+    <rect x="346" y="128" width="8" height="112" fill="#fff"/>
+  </g>
+
+  <path d="M608 1250 H664" stroke="#F584B8" stroke-width="3"/><circle cx="668" cy="1250" r="6" fill="#F584B8"/>
+  <text x="696" y="1238" font-size="31" font-weight="700" fill="#fff"><tspan fill="#F584B8">8</tspan><tspan dx="14">Evals</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="1268">Tests every layer above</tspan><tspan x="696" y="1294">with 70 questions and known answers</tspan></text>
+  <path d="M608 948 H664" stroke="#B486F7" stroke-width="3"/><circle cx="668" cy="948" r="6" fill="#B486F7"/>
+  <text x="696" y="936" font-size="31" font-weight="700" fill="#fff"><tspan fill="#B486F7">7</tspan><tspan dx="14">LLM API call</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="966">Gemini writes the answer</tspan><tspan x="696" y="992">from everything above</tspan></text>
+  <path d="M608 830 H664" stroke="#6F95FF" stroke-width="3"/><circle cx="668" cy="830" r="6" fill="#6F95FF"/>
+  <text x="696" y="818" font-size="31" font-weight="700" fill="#fff"><tspan fill="#6F95FF">6</tspan><tspan dx="14">MCP tools</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="848">Reads and acts in other apps,</tspan><tspan x="696" y="874">such as Slack and Jira</tspan></text>
+  <path d="M608 712 H664" stroke="#3FC1D6" stroke-width="3"/><circle cx="668" cy="712" r="6" fill="#3FC1D6"/>
+  <text x="696" y="700" font-size="31" font-weight="700" fill="#fff"><tspan fill="#3FC1D6">5</tspan><tspan dx="14">RAG</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="730">Finds the right passages</tspan><tspan x="696" y="756">in the company documents</tspan></text>
+  <path d="M608 594 H664" stroke="#5FD39A" stroke-width="3"/><circle cx="668" cy="594" r="6" fill="#5FD39A"/>
+  <text x="696" y="582" font-size="31" font-weight="700" fill="#fff"><tspan fill="#5FD39A">4</tspan><tspan dx="14">System prompt</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="612">Sets the rules: use the sources,</tspan><tspan x="696" y="638">cite them, never guess</tspan></text>
+  <path d="M608 476 H664" stroke="#D9D754" stroke-width="3"/><circle cx="668" cy="476" r="6" fill="#D9D754"/>
+  <text x="696" y="464" font-size="31" font-weight="700" fill="#fff"><tspan fill="#D9D754">3</tspan><tspan dx="14">Cache + router</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="494">Reuses earlier work, then picks</tspan><tspan x="696" y="520">where the question should go</tspan></text>
+  <path d="M608 358 H664" stroke="#FFB547" stroke-width="3"/><circle cx="668" cy="358" r="6" fill="#FFB547"/>
+  <text x="696" y="346" font-size="31" font-weight="700" fill="#fff"><tspan fill="#FFB547">2</tspan><tspan dx="14">RBAC + OAuth</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="376">Knows who is asking and</tspan><tspan x="696" y="402">what they are allowed to see</tspan></text>
+  <path d="M608 240 H664" stroke="#FF7A59" stroke-width="3"/><circle cx="668" cy="240" r="6" fill="#FF7A59"/>
+  <text x="696" y="228" font-size="31" font-weight="700" fill="#fff"><tspan fill="#FF7A59">1</tspan><tspan dx="14">Guardrails</tspan></text>
+  <text font-size="20" fill="#C5D3E3"><tspan x="696" y="258">Stops prompt attacks and bad input</tspan><tspan x="696" y="284">before anything else runs</tspan></text>
+  <rect x="100" y="60" width="500" height="68" rx="34" fill="#fff"/>
+  <text x="350" y="102" text-anchor="middle" font-size="23" font-weight="600" fill="#10273F">How many leave days can I carry over?</text>
+  <rect x="100" y="1070" width="500" height="68" rx="34" fill="#fff"/>
+  <text x="350" y="1112" text-anchor="middle" font-size="23" font-weight="600" fill="#10273F">Up to 10 days, if you're in India [1]</text>
+  <text x="696" y="102" font-size="22" fill="#C5D3E3">A question goes in</text>
+  <text x="696" y="1112" font-size="22" fill="#C5D3E3">A cited answer comes out</text>
+</svg>
