@@ -6,15 +6,17 @@
 
 ```powershell
 node rag/evaluate.ts --retrieval-only --mode hybrid   # search only, a few seconds
-node rag/evaluate.ts --mode dense                     # with answers; slow on Gemini's free tier
-node rag/evaluate.ts --mode dense --resume            # continue after a rate limit
+node rag/evaluate.ts                                  # with answers; slow on Gemini's free tier
+node rag/evaluate.ts --judge --resume                 # continue after a rate limit, and judge the answers
 node rag/evaluate.ts --only q08,q32                   # a few questions
 node rag/evaluate.ts --routes-only                       # guard and router only, no Qdrant needed
 ```
 
 Routes and rewritten questions are cached in `index/prepared_questions.json` until the question, model or prompts change.
 
-Results go to `eval/results/`. Not scored yet: the LLM judge.
+Results go to `eval/results/`.
+
+`tool_questions.yaml` holds ten tasks for the Slack and Jira agent. Run them with `node app/evaluate.ts`.
 
 ## Test users
 
@@ -55,7 +57,7 @@ The same question can appear twice with different users. For example, q17 and q1
 - **Must-include pass rate:** every string in `must_include` appears (case-insensitive).
 - **Must-not-include pass rate:** none of `must_not_include` appears.
 - **Refusal accuracy:** the bot refuses exactly when `should_refuse` is true.
-- **Correctness:** an LLM judge compares the answer with `expected_answer` and the retrieved sources, and scores it as correct, partly correct or wrong.
+- **Correctness:** an LLM judge compares the answer with `expected_answer`, and scores it as correct, partly correct or wrong. Needs `--judge`.
 - **Citations:** every citation points to a retrieved chunk.
 
 Report scores **per category** as well as overall. "Superseded: 2/6" tells you what to fix; "overall 81%" doesn't.

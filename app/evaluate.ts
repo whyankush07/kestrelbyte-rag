@@ -11,17 +11,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { parse } from "yaml";
+import { loadPolicy } from "../rag/access.ts";
 import { ROOT } from "../rag/config.ts";
 import { loadUsers } from "../rag/users.ts";
 import { readText } from "../rag/utils.ts";
 import { MCP_ENV } from "../mcp/settings.ts";
-import { type Event, handleMessage, type Session } from "./agent.ts";
+import { type Event, handleMessage, newSession } from "./agent.ts";
 import { connectTools } from "./tools.ts";
 import { seed } from "../mcp/demo.ts";
 
 interface Case {
   id: string;
   message: string;
+  user?: string;
   tools?: string[];
   approval?: string;
   args?: string[];
@@ -34,6 +36,7 @@ const cases = (parse(readText(path.join(ROOT, "eval", "tool_questions.yaml"))) a
 
 const folder = mkdtempSync(path.join(tmpdir(), "assistant-eval-"));
 for (const name of MCP_ENV) delete process.env[name]; // demo mode, whatever .env says
+process.env.LOGS = "off"; // the report is about real use
 process.env.DEMO_FILE = path.join(folder, "demo.json");
 const data = seed();
 data.issues.push({
@@ -44,15 +47,16 @@ data.issues.push({
 writeFileSync(process.env.DEMO_FILE, JSON.stringify(data));
 const before = readText(process.env.DEMO_FILE);
 
-const tools = await connectTools();
+const policy = loadPolicy();
+const tools = await connectTools(policy);
 let passed = 0;
 
 async function check(c: Case): Promise<void> {
-  const session: Session = { user: loadUsers().employee_in, history: [], restricted: new Set() };
+  const session = newSession(loadUsers()[c.user ?? "employee_in"]);
   const events: Event[] = [];
   const problems: string[] = [];
   try {
-    await handleMessage(session, c.message, tools, (e) => events.push(e));
+    await handleMessage(session, c.message, { tools, policy }, (e) => events.push(e));
   } catch (e) {
     problems.push(String(e).slice(0, 150));
   }
