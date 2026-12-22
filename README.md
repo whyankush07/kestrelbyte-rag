@@ -14,7 +14,7 @@ docker compose up -d
 
 Copy `.env.example` to `.env` and set `GEMINI_API_KEY`.
 
-`docker-compose.yml` keeps Qdrant's data in this folder. If the Qdrant from `../company-rag` is already running, keep using it: both apps use the same `kestrelbyte` collection and the ports would clash.
+`docker-compose.yml` keeps Qdrant's data in this folder. If the Qdrant from `../company-rag` is already running, keep using it: it can serve both apps, and the ports would clash. This app has its own collection, `kestrelbyte_ts`, so the two never overwrite each other.
 
 ## Commands
 

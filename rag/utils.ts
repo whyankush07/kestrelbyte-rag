@@ -1,5 +1,3 @@
-/** Small helpers that Python gave us for free. */
-
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -8,7 +6,6 @@ export function readText(file: string): string {
   return readFileSync(file, "utf-8").replace(/\r\n?/g, "\n");
 }
 
-/** Every *.md file under `dir`, sorted folder by folder. */
 export function markdownFiles(dir: string): string[] {
   const relative = readdirSync(dir, { recursive: true, encoding: "utf-8" })
     .filter((name) => name.endsWith(".md"))
@@ -22,7 +19,6 @@ export function markdownFiles(dir: string): string[] {
   return relative.map((parts) => path.join(dir, ...parts));
 }
 
-/** Today's date in local time, as YYYY-MM-DD. */
 export function today(): string {
   const now = new Date();
   const two = (n: number) => String(n).padStart(2, "0");
@@ -39,7 +35,6 @@ export const words = (text: string): string[] => text.split(/\s+/).filter(Boolea
 
 export const sleep = (seconds: number) => new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000));
 
-/** Print a usage error and stop, like argparse does. */
 export function fail(message: string): never {
   console.error(`error: ${message}`);
   process.exit(2);

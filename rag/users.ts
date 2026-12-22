@@ -1,5 +1,3 @@
-/** Who is asking. In production this comes from sign-in, never from the message text. */
-
 import path from "node:path";
 import { parse } from "yaml";
 import { ROOT } from "./config.ts";
@@ -11,7 +9,6 @@ export interface User {
   readonly region: string | null; // "india", "germany" or null if unknown
 }
 
-/** The test users defined at the top of eval/questions.yaml. */
 export function loadUsers(): Record<string, User> {
   const data = parse(readText(path.join(ROOT, "eval", "questions.yaml"))) as {
     users: Record<string, { access: string[]; region?: string | null }>;

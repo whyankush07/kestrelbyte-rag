@@ -5,7 +5,7 @@
  *     dense    meaning only (the baseline)
  *     sparse   keywords only
  *     hybrid   both, merged by rank (Reciprocal Rank Fusion)
- *     rerank   hybrid finds 30 candidates, a cross-encoder picks the best k
+ *     rerank   hybrid finds 20 candidates, a cross-encoder helps pick the best k
  */
 
 import { QdrantClient, type Schemas } from "@qdrant/js-client-rest";
@@ -21,7 +21,7 @@ export const MODES = ["dense", "sparse", "hybrid", "rerank"] as const;
 export type Mode = (typeof MODES)[number];
 export const isMode = (value: string): value is Mode => (MODES as readonly string[]).includes(value);
 
-export type Hit = Payload & { score: number; search_score?: number };
+export type Hit = Payload & { score: number; search_score?: number; rerank_score?: number };
 
 let instance: QdrantClient | undefined;
 

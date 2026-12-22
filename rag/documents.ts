@@ -1,5 +1,3 @@
-/** Load docs/**\/*.md into Document objects (metadata header + body). */
-
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { DOCS_DIR } from "./config.ts";
@@ -12,7 +10,7 @@ export interface Document {
   title: string;
   path: string; // relative to docs/, e.g. "people/pto-policy-v3.md"
   body: string;
-  hash: string; // sha256 of the whole file: changes when anything in it changes
+  hash: string; // sha256
   meta: Meta;
   access: string[];
 }
