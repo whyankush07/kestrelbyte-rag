@@ -70,8 +70,9 @@ export function realJira({ baseUrl, email, token, projects }: Settings): Jira {
 
   return {
     projects,
-    async search({ text, project, state, limit }) {
-      const jql = buildJql(project ? [checkProject(project, projects)] : projects, text, state);
+    async search({ text, projects: within, state, limit }) {
+      const jql = buildJql(within.map((p) => checkProject(p, projects)), text, state);
+      if (!within.length) return [];
       const { issues } = await api("search/jql", { jql, maxResults: limit, fields: FIELDS });
       return issues.map(toIssue);
     },

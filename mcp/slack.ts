@@ -72,10 +72,10 @@ export function realSlack({ token, channels: allowed }: Settings): Slack {
   return {
     channels: async () => [...await directory()].map(([name, { topic }]) => ({ name, topic })),
     read,
-    async search(query, limit) {
+    async search(query, limit, channels) {
       // Slack's own search needs a user token, so look through the recent messages instead
       const all: SlackMessage[] = [];
-      for (const name of (await directory()).keys()) all.push(...await read(name, SEARCH_DEPTH));
+      for (const name of (await directory()).keys()) if (channels.includes(name)) all.push(...await read(name, SEARCH_DEPTH));
       return all
         .map((m) => ({ m, score: matchScore(query, m.text) }))
         .filter(({ score }) => score >= 0.5)

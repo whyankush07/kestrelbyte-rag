@@ -93,8 +93,9 @@ export function demoWorkspace(file: string): { slack: Slack; jira: Jira } {
         const name = checkChannel(channel, allowed);
         return store.messages.filter((m) => m.channel === name).sort(newest).slice(0, limit);
       },
-      search: async (query, limit) =>
+      search: async (query, limit, channels) =>
         store.messages
+          .filter((m) => channels.includes(m.channel))
           .map((m) => ({ m, score: matchScore(query, m.text) }))
           .filter(({ score }) => score >= 0.5)
           .sort((a, b) => b.score - a.score || newest(a.m, b.m))
@@ -109,10 +110,9 @@ export function demoWorkspace(file: string): { slack: Slack; jira: Jira } {
     },
     jira: {
       projects: PROJECTS,
-      async search({ text, project, state, limit }) {
-        const key = project && checkProject(project, PROJECTS);
+      async search({ text, projects, state, limit }) {
         return store.issues
-          .filter((i) => !key || i.key.startsWith(`${key}-`))
+          .filter((i) => projects.includes(i.key.split("-")[0]))
           .filter((i) => state === "all" || (i.status === "Done") === (state === "done"))
           .filter((i) => !text || matchScore(text, `${i.key} ${i.summary} ${i.description}`) >= 0.5)
           .sort((a, b) => b.updated.localeCompare(a.updated))

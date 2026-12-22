@@ -20,7 +20,7 @@ function required(env: Env, name: string, why: string): string {
 /** Null means demo mode. The channel list is required, so the bot can't reach more than you intended. */
 export function slackSettings(env: Env = process.env) {
   if (!env.SLACK_BOT_TOKEN?.trim()) return null;
-  required(env, "SLACK_CHANNELS", "list the channels the assistant may use, e.g. it-help,incidents");
+  required(env, "SLACK_CHANNELS", "add the channels to config/access.yaml");
   return {
     token: env.SLACK_BOT_TOKEN.trim(),
     channels: list(env.SLACK_CHANNELS).map((c) => c.replace(/^#/, "").toLowerCase()),
@@ -31,7 +31,7 @@ export function jiraSettings(env: Env = process.env) {
   if (!env.JIRA_API_TOKEN?.trim()) return null;
   const url = new URL(required(env, "JIRA_BASE_URL", "e.g. https://your-site.atlassian.net"));
   if (url.protocol !== "https:") throw new Error("JIRA_BASE_URL must start with https://");
-  required(env, "JIRA_PROJECTS", "list the project keys the assistant may use, e.g. OPS,PULSE");
+  required(env, "JIRA_PROJECTS", "add the projects to config/access.yaml");
   return {
     baseUrl: url.origin,
     email: required(env, "JIRA_EMAIL", "the account that owns the API token"),
@@ -42,3 +42,6 @@ export function jiraSettings(env: Env = process.env) {
 
 export const demoFile = (env: Env = process.env) =>
   env.DEMO_FILE || path.resolve(import.meta.dirname, "..", "data", "demo-workspace.json");
+
+/** Where the app puts a user's permissions in a tool call. */
+export const SCOPE_KEY = "kestrelbyte/scope";

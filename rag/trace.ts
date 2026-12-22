@@ -41,6 +41,7 @@ const active = new AsyncLocalStorage<Active>();
 export const tracesContent = () => process.env.TRACE_CONTENT === "true";
 
 export function writeLog(file: string, entry: object): void {
+  if (process.env.LOGS === "off") return;
   try {
     mkdirSync(LOG_DIR, { recursive: true });
     appendFileSync(path.join(LOG_DIR, file), `${JSON.stringify(entry)}\n`, "utf-8");

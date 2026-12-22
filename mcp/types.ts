@@ -8,7 +8,7 @@ export interface SlackMessage {
 export interface Slack {
   channels(): Promise<{ name: string; topic: string }[]>;
   read(channel: string, limit: number): Promise<SlackMessage[]>; // newest first
-  search(query: string, limit: number): Promise<SlackMessage[]>;
+  search(query: string, limit: number, channels: string[]): Promise<SlackMessage[]>;
   post(channel: string, text: string): Promise<{ channel: string; url?: string }>;
 }
 
@@ -40,7 +40,7 @@ export interface NewIssue {
 
 export interface Jira {
   projects: string[];
-  search(filter: { text?: string; project?: string; state: IssueState; limit: number }): Promise<Issue[]>;
+  search(filter: { text?: string; projects: string[]; state: IssueState; limit: number }): Promise<Issue[]>;
   get(key: string): Promise<IssueDetails>;
   create(issue: NewIssue): Promise<{ key: string; url?: string }>;
   comment(key: string, text: string): Promise<{ key: string; url?: string }>;
@@ -51,13 +51,13 @@ export class ToolError extends Error {}
 
 export function checkProject(project: string, allowed: string[]): string {
   const key = project.trim().toUpperCase();
-  if (!allowed.includes(key)) throw new ToolError(`Project ${key} isn't available. Use one of: ${allowed.join(", ")}`);
+  if (!allowed.includes(key)) throw new ToolError(`Project ${key} isn't available. ${allowed.length ? `Use one of: ${allowed.join(", ")}` : "This user has no project for this"}`);
   return key;
 }
 
 export function checkIssueKey(key: string, allowed: string[]): string {
   const match = /^([A-Z][A-Z0-9_]*)-\d+$/.exec(key.trim().toUpperCase());
-  if (!match) throw new ToolError(`"${key}" isn't an issue key like ${allowed[0]}-12`);
+  if (!match) throw new ToolError(`"${key}" isn't an issue key like OPS-12`);
   checkProject(match[1], allowed);
   return match[0];
 }
@@ -65,7 +65,7 @@ export function checkIssueKey(key: string, allowed: string[]): string {
 export function checkChannel(channel: string, allowed: string[]): string {
   const name = channel.trim().replace(/^#/, "").toLowerCase();
   if (!allowed.includes(name)) {
-    throw new ToolError(`Channel #${name} isn't available. Use one of: ${allowed.map((c) => `#${c}`).join(", ")}`);
+    throw new ToolError(`Channel #${name} isn't available. ${allowed.length ? `Use one of: ${allowed.map((c) => `#${c}`).join(", ")}` : "This user has no channel for this"}`);
   }
   return name;
 }

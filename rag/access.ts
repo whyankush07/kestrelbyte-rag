@@ -37,6 +37,15 @@ export function scopeFor(user: User, policy: Policy): Scope {
   };
 }
 
+/** Why this person may not make a change, or null if they may. The MCP server checks again when it runs. */
+export function whyNotAllowed(args: Record<string, unknown>, { channels, projects }: Scope): string | null {
+  const channel = String(args.channel ?? "").replace(/^#/, "").toLowerCase();
+  const project = String(args.project ?? String(args.key ?? "").split("-")[0]).toUpperCase();
+  if (channel && !channels.write.includes(channel)) return `This user may not post in #${channel}`;
+  if (project && !projects.write.includes(project)) return `This user may not change ${project} in Jira`;
+  return null;
+}
+
 /** Turn a verified email address into a user, or null if this person may not come in. */
 export function userForEmail(email: string, policy: Policy): User | null {
   const address = email.trim().toLowerCase();

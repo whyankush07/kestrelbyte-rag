@@ -22,6 +22,13 @@ const ORDER = ["channel", "project", "key", "type", "summary", "priority", "desc
 let session = null;
 let busy = false;
 
+const PROBLEMS = {
+  expired: "That sign-in took too long. Try again.",
+  unverified: "Your account has no verified email address.",
+  no_access: "Your account doesn't have access. Ask an administrator to add you to config/access.yaml.",
+  failed: "Sign-in didn't work. Try again.",
+};
+
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children.filter((c) => c != null));
@@ -77,6 +84,9 @@ function createTurn(question) {
 
   function show(event) {
     if (event.type === "route") step("route", ...ROUTES[event.route], event.route === "blocked" ? "failed" : "done");
+    if (event.type === "hidden") {
+      step("hidden", "Private data hidden", `${Object.entries(event.hidden).map(([kind, n]) => (n > 1 ? `${kind} (${n})` : kind)).join(", ")}. Gemini doesn't see it.`);
+    }
     if (event.type === "rewritten") step("rewritten", "Understood as", event.question);
     if (event.type === "tool") {
       const about = event.detail ?? String(event.args.channel ?? event.args.key ?? event.args.query ?? event.args.summary ?? event.args.text ?? event.args.project ?? "");
@@ -88,7 +98,8 @@ function createTurn(question) {
     reply.scrollIntoView({ block: "nearest" });
   }
 
-  function showAnswer({ text, sources }) {
+  function showAnswer({ id, text, sources, cached }) {
+    if (cached) step("cached", "Answered before", "Same question, same access: no new search needed");
     const details = new Map(sources.map((s) => [String(s.number), el("details", {},
       el("summary", {}, `${s.number}. ${s.title} `, s.section ? el("span", {}, s.section) : null),
       el("pre", {}, s.text))]));
@@ -100,6 +111,18 @@ function createTurn(question) {
     };
     reply.append(...formatted(text, open));
     if (details.size) reply.append(el("div", { className: "sources" }, ...details.values()));
+    reply.append(feedback(id));
+  }
+
+  function feedback(id) {
+    const bar = el("div", { className: "feedback" }, "Was this helpful?");
+    const vote = async (helpful) => {
+      const response = await post("/api/feedback", { session, id, helpful }).catch(() => null);
+      bar.replaceChildren(response?.ok ? "Thanks, noted." : "That couldn't be saved.");
+    };
+    bar.append(el("button", { type: "button", className: "quiet", onclick: () => vote(true) }, "Yes"),
+      el("button", { type: "button", className: "quiet", onclick: () => vote(false) }, "No"));
+    return bar;
   }
 
   function showApproval({ id, actions, restricted }) {
@@ -140,6 +163,10 @@ function createTurn(question) {
 
 let lastTurn = null;
 
+const post = (url, body) => fetch(url, {
+  method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
 /** Send a request and show its events as they arrive. */
 async function run(url, body, turn) {
   setBusy(true);
@@ -147,9 +174,7 @@ async function run(url, body, turn) {
   turn.reply.append(working);
   const slow = setTimeout(() => (working.textContent = "Still working. Gemini's free tier can make this take a minute or more."), 12_000);
   try {
-    const response = await fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session, ...body }),
-    });
+    const response = await post(url, { session, ...body });
     if (!response.ok) throw new Error((await response.json()).error);
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "";
@@ -165,7 +190,10 @@ async function run(url, body, turn) {
           finished = true;
           working.remove();
         }
-        turn.show(event);
+        if (event.type === "waiting") {
+          clearTimeout(slow);
+          working.textContent = `Gemini is busy. Trying again in ${event.seconds} seconds.`;
+        } else turn.show(event);
       }
     }
     if (!finished) throw new Error("The connection ended early. If you approved a change, check whether it was made.");
@@ -197,22 +225,22 @@ async function send(message) {
 // ---------------------------------------------------------------- start
 
 async function newChat() {
-  const response = await fetch("/api/session", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ user: $("user").value }),
-  });
+  const response = await post("/api/session", info.signIn ? {} : { user: $("user").value });
+  if (!response.ok) return location.reload();
   session = (await response.json()).session;
   lastTurn = null;
   chat.replaceChildren(empty);
   $("message").focus();
 }
 
-const { users, live, maxLength } = await (await fetch("/api/info")).json();
+const info = await (await fetch("/api/info")).json();
+const { testUsers, live, maxLength } = info;
 $("connections").textContent = live.slack && live.jira ? "Connected to Slack and Jira"
   : live.slack ? "Slack is connected, Jira shows demo data"
   : live.jira ? "Jira is connected, Slack shows demo data"
   : "Slack and Jira show demo data";
 $("message").maxLength = maxLength;
-$("user").append(...users.map((u) => {
+$("user").append(...testUsers.map((u) => {
   const groups = u.access.filter((a) => a !== "all").join(", ") || "general access";
   return el("option", { value: u.name }, `${u.name} (${groups}, ${u.region ?? "no region"})`);
 }));
@@ -224,4 +252,23 @@ $("message").addEventListener("keydown", (e) => {
 });
 $("user").addEventListener("change", newChat);
 $("new").addEventListener("click", newChat);
-await newChat();
+$("logout").addEventListener("click", async () => {
+  await post("/api/logout", {});
+  location.reload();
+});
+
+const problem = PROBLEMS[new URLSearchParams(location.search).get("problem")];
+if (problem) {
+  $("problem").textContent = problem;
+  $("problem").hidden = false;
+  history.replaceState(null, "", "/");
+}
+$("who").hidden = info.signIn;
+if (info.signIn && !info.user) {
+  $("login").hidden = false;
+  $("examples").hidden = $("form").hidden = $("new").hidden = true;
+} else {
+  $("me").hidden = $("logout").hidden = !info.signIn;
+  if (info.user) $("me").textContent = info.user.name;
+  await newChat();
+}

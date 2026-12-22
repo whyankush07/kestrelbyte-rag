@@ -10,7 +10,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { QdrantClient } from "@qdrant/js-client-rest";
@@ -99,6 +99,11 @@ function payload(chunk: Chunk): Payload {
 
 export function loadManifest(): Manifest | null {
   return existsSync(MANIFEST) ? (JSON.parse(readText(MANIFEST)) as Manifest) : null;
+}
+
+/** Changes whenever the indexed documents do, so cached answers can't outlive them. */
+export function indexVersion(): string {
+  return existsSync(MANIFEST) ? String(statSync(MANIFEST).mtimeMs) : "none";
 }
 
 function saveManifest(manifest: Manifest): void {
