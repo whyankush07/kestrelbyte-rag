@@ -44,6 +44,11 @@ export async function rerank(question: string, chunks: Hit[], k: number): Promis
     const { logits } = await model(inputs);
     scores.push(...Array.from(logits.data as Float32Array, Number)); // one raw score per pair
   }
+  return combine(chunks, scores, k);
+}
+
+/** Merge the search order with the reranker's order. */
+export function combine(chunks: Hit[], scores: number[], k: number): Hit[] {
   const byScore = chunks.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
   const rerankPlace = new Map(byScore.map((i, place) => [i, place]));
   return chunks

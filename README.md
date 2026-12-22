@@ -30,6 +30,22 @@ Replace `node` with `bun` to run on Bun.
 
 Type-check with `bun run typecheck`.
 
+Ask a follow-up by passing the earlier messages, oldest first:
+
+```powershell
+node rag/answer.ts "What about India?" --history "How many vacation days do I get in Germany?" --history "28 working days."
+```
+
+## What happens to a question
+
+1. `guard.ts` blocks empty, very long and prompt-injection messages. It makes no model call.
+2. `router.ts` asks Gemini whether it's a `doc_question`, `out_of_scope` or `blocked`. Only a `doc_question` continues.
+3. `rewrite.ts` turns a follow-up into a standalone question. It's skipped when there is no history.
+4. `retrieval.ts` searches the chunks this user may see, and `rerank.ts` can re-order them.
+5. `answer.ts` writes the answer with citations.
+
+`prepare.ts` runs 1 to 3. The Python app doesn't have those steps.
+
 ## Libraries
 
 | Python | TypeScript |

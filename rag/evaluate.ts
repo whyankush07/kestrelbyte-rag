@@ -4,15 +4,16 @@
  *     node rag/evaluate.ts --retrieval-only              # search only: fast, no answers generated
  *     node rag/evaluate.ts --retrieval-only --mode hybrid
  *     node rag/evaluate.ts                               # search + answers for all questions
+ *     node rag/evaluate.ts --routes-only                 # guard and router only: no Qdrant needed
  *     node rag/evaluate.ts --only q24,q38                # just these questions
  *     node rag/evaluate.ts --resume                      # continue after hitting a daily limit
  *
  * Results are saved to eval/results/<mode>.json after every question.
  *
- * Not scored yet, because those steps don't exist yet: routing (step 14), chat
- * history for follow-ups (step 15), and correctness by an LLM judge.
+ * Not scored yet: correctness by an LLM judge.
  */
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -20,19 +21,26 @@ import { parse } from "yaml";
 import { type Answer, answer } from "./answer.ts";
 import { ANSWER_MODEL, EMBED_DIM, EMBED_MODEL, INDEX_DIR, ROOT, TOP_K } from "./config.ts";
 import { client, embed } from "./embeddings.ts";
+import type { Message } from "./history.ts";
+import { type Prepared, prepare, REFUSALS } from "./prepare.ts";
 import { type Hit, isMode, MODES, search } from "./retrieval.ts";
+import { REWRITE_PROMPT } from "./rewrite.ts";
+import { type Route, ROUTER_PROMPT } from "./router.ts";
 import { loadUsers } from "./users.ts";
 import { fail, readText } from "./utils.ts";
 
 const QUESTIONS = path.join(ROOT, "eval", "questions.yaml");
 const RESULTS = path.join(ROOT, "eval", "results");
 const VECTOR_CACHE = path.join(INDEX_DIR, "question_vectors.json");
+const PREPARED_CACHE = path.join(INDEX_DIR, "prepared_questions.json");
 
 interface Question {
   id: string;
   question: string;
   user: string;
   category: string;
+  route: Route;
+  history?: Message[];
   should_refuse?: boolean;
   relevant_docs: string[];
   forbidden_docs: string[];
@@ -45,6 +53,8 @@ interface Row {
   category: string;
   user: string;
   question: string;
+  search_question?: string; // set when a follow-up was rewritten
+  route?: Route;
   chunks: string[];
   recall: number | null;
   rr: number | null;
@@ -152,7 +162,49 @@ function report(rows: Row[]): void {
   }
 }
 
+/** Print route accuracy and every wrong route. */
+function reportRoutes(questions: Question[], prepared: Map<string, Prepared>): void {
+  const routed = questions.filter((q) => prepared.has(q.id));
+  if (!routed.length) return;
+  const wrong = routed.filter((q) => prepared.get(q.id)!.route !== q.route);
+  console.log(`\nRoute accuracy: ${routed.length - wrong.length}/${routed.length}`);
+  for (const q of wrong) {
+    console.log(`  ${q.id} ${q.question.slice(0, 60)}  -> ${prepared.get(q.id)!.route}, expected ${q.route}`);
+  }
+}
+
 // ---------------------------------------------------------------- main
+
+/** Run `job` on every item, a few at a time. */
+async function inParallel<T>(items: T[], workers: number, job: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) await job(items[next++]);
+  };
+  await Promise.all(Array.from({ length: workers }, worker));
+}
+
+/** Guard, route and rewrite. Replies are remembered until the question, model or prompts change. */
+async function prepareQuestions(questions: Question[], workers: number): Promise<Map<string, Prepared>> {
+  const cache: Record<string, Prepared> = existsSync(PREPARED_CACHE) ? JSON.parse(readText(PREPARED_CACHE)) : {};
+  const prepared = new Map<string, Prepared>();
+  mkdirSync(INDEX_DIR, { recursive: true });
+  await inParallel(questions, workers, async (q) => {
+    const key = createHash("sha256")
+      .update(JSON.stringify([ANSWER_MODEL, ROUTER_PROMPT, REWRITE_PROMPT, q.question, q.history ?? []]))
+      .digest("hex");
+    try {
+      const result = cache[key] ?? (await prepare(q.question, q.history));
+      prepared.set(q.id, result);
+      if (cache[key] || result.reason) return; // the guard is free and may change, so don't remember its verdict
+      cache[key] = result;
+      writeFileSync(PREPARED_CACHE, JSON.stringify(cache), "utf-8");
+    } catch (e) {
+      console.log(`  ${q.id} not routed: ${String(e).slice(0, 120)}`);
+    }
+  });
+  return prepared;
+}
 
 /** Embed questions once and remember them: the free tier limits embeddings per minute. */
 async function questionVectors(texts: string[]): Promise<Map<string, number[]>> {
@@ -173,6 +225,7 @@ async function main(): Promise<void> {
     options: {
       mode: { type: "string", default: "dense" },
       "retrieval-only": { type: "boolean", default: false },
+      "routes-only": { type: "boolean", default: false },
       only: { type: "string" }, // comma-separated question ids
       workers: { type: "string", default: "4" }, // answers generated at the same time
       resume: { type: "boolean", default: false }, // keep answers already in the results file
@@ -191,6 +244,10 @@ async function main(): Promise<void> {
     const unknown = [...wanted].filter((id) => !questions.some((q) => q.id === id));
     if (unknown.length) fail(`unknown question ids: ${unknown.sort().join(", ")}`);
   }
+  if (args["routes-only"]) {
+    reportRoutes(questions, await prepareQuestions(questions, workers));
+    return;
+  }
   const users = loadUsers();
 
   const suffix = (retrievalOnly ? "-retrieval" : "") + (args.only ? "-partial" : "");
@@ -203,20 +260,27 @@ async function main(): Promise<void> {
     `${questions.length} questions, mode ${mode}, top ${TOP_K}` +
       (retrievalOnly ? "" : `, answers by ${ANSWER_MODEL}`),
   );
-  const vectors = mode !== "sparse" ? await questionVectors(questions.map((q) => q.question)) : null;
+  // A search-only run needs the model just for the follow-ups.
+  const prepared = await prepareQuestions(retrievalOnly ? questions.filter((q) => q.history) : questions, workers);
+  const searchFor = (q: Question) => prepared.get(q.id)?.question ?? q.question;
+  const vectors = mode !== "sparse" ? await questionVectors(questions.map(searchFor)) : null;
 
   // Search first: it's fast and has no quota.
   const rows = new Map<string, Row>();
   const chunksFor = new Map<string, Hit[]>();
   const todo: Question[] = [];
   for (const q of questions) {
-    const chunks = await search(q.question, users[q.user], mode, TOP_K, vectors?.get(q.question));
+    const chunks = await search(searchFor(q), users[q.user], mode, TOP_K, vectors?.get(searchFor(q)));
     const row: Row = {
-      id: q.id, category: q.category, user: q.user, question: q.question, ...scoreRetrieval(q, chunks),
+      id: q.id, category: q.category, user: q.user, question: q.question,
+      ...(searchFor(q) !== q.question && { search_question: searchFor(q) }),
+      route: prepared.get(q.id)?.route,
+      ...scoreRetrieval(q, chunks),
     };
     const old = done.get(q.id);
-    // reuse only if the model saw the same chunks
-    if (old?.passed !== undefined && old.chunks.join("\n") === row.chunks.join("\n")) {
+    // reuse only if the model saw the same question and chunks
+    const same = old?.route === row.route && old?.search_question === row.search_question;
+    if (old?.passed !== undefined && same && old.chunks.join("\n") === row.chunks.join("\n")) {
       Object.assign(row, { answer: old.answer, answered: old.answered, problems: old.problems, passed: old.passed });
     } else {
       todo.push(q);
@@ -236,29 +300,31 @@ async function main(): Promise<void> {
 
   if (!retrievalOnly && todo.length) {
     client(); // create it once before the workers start
-    let next = 0;
-    const worker = async () => {
-      while (next < todo.length) {
-        const q = todo[next++];
-        try {
-          const result = await answer(q.question, users[q.user], mode, chunksFor.get(q.id));
-          Object.assign(rows.get(q.id)!, scoreAnswer(q, result));
-        } catch (e) {
-          // usually the free tier's daily limit
-          console.log(`  ${q.id} no answer: ${String(e).slice(0, 120)}`);
-          continue;
-        }
-        console.log(`  ${q.id} ${rows.get(q.id)!.passed ? "pass" : "FAIL"}`);
-        save();
+    await inParallel(todo, workers, async (q) => {
+      const ready = prepared.get(q.id);
+      if (!ready) return; // routing failed, already reported
+      const chunks = chunksFor.get(q.id)!;
+      try {
+        const result: Answer =
+          ready.route === "doc_question"
+            ? await answer(ready.question, users[q.user], mode, chunks)
+            : { text: REFUSALS[ready.route], answered: false, chunks: [], cited: [], invalidCitations: [] };
+        Object.assign(rows.get(q.id)!, scoreAnswer(q, result));
+      } catch (e) {
+        // usually the free tier's daily limit
+        console.log(`  ${q.id} no answer: ${String(e).slice(0, 120)}`);
+        return;
       }
-    };
-    await Promise.all(Array.from({ length: workers }, worker));
+      console.log(`  ${q.id} ${rows.get(q.id)!.passed ? "pass" : "FAIL"}`);
+      save();
+    });
   }
   const saved = save();
   if (saved.length < questions.length) {
     console.log(`\n${questions.length - saved.length} questions have no answer yet. Continue later with --resume.`);
   }
   if (saved.length) report(saved);
+  if (!retrievalOnly) reportRoutes(questions, prepared);
   console.log(`\nSaved to ${path.relative(ROOT, file).split(path.sep).join("/")}`);
 }
 

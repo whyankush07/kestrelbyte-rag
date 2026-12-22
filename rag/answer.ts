@@ -3,16 +3,17 @@
  *
  *     node rag/answer.ts "How many days can I carry over?" --as employee_in
  *     node rag/answer.ts "What does KB-4021 mean?" --mode hybrid --show-prompt
+ *     node rag/answer.ts "What about India?" --history "How many vacation days do I get in Germany?" --history "28 days."
  */
 
 import { parseArgs } from "node:util";
-import { ApiError } from "@google/genai";
 import { z } from "zod";
-import { ANSWER_MODEL } from "./config.ts";
-import { client } from "./embeddings.ts";
+import type { Message } from "./history.ts";
+import { askJson } from "./llm.ts";
+import { prepare, REFUSALS } from "./prepare.ts";
 import { type Hit, isMode, type Mode, MODES, search } from "./retrieval.ts";
 import { loadUsers, type User } from "./users.ts";
-import { fail, sleep, today } from "./utils.ts";
+import { fail, today } from "./utils.ts";
 
 const SYSTEM_PROMPT = `You are the internal assistant of Kestrelbyte. You answer employees' questions about the company.
 
@@ -33,7 +34,6 @@ const ModelReply = z.object({
   answered: z.boolean().describe("true only if the sources contain the answer"),
   answer: z.string().describe("the reply shown to the user, with [n] citations"),
 });
-type ModelReply = z.infer<typeof ModelReply>;
 
 export interface Answer {
   text: string;
@@ -59,32 +59,9 @@ export function buildPrompt(question: string, user: User, chunks: Hit[]): string
   );
 }
 
-async function generate(prompt: string): Promise<ModelReply> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const response = await client().models.generateContent({
-        model: ANSWER_MODEL,
-        contents: prompt,
-        config: {
-          systemInstruction: SYSTEM_PROMPT,
-          temperature: 0,
-          responseMimeType: "application/json",
-          responseJsonSchema: z.toJSONSchema(ModelReply),
-        },
-      });
-      return ModelReply.parse(JSON.parse(response.text ?? ""));
-    } catch (e) {
-      if (!(e instanceof ApiError) || ![429, 500, 503].includes(e.status) || attempt === 4) throw e;
-      const wait = 15 * (attempt + 1);
-      console.log(`    Gemini returned ${e.status}, retrying in ${wait}s`);
-      await sleep(wait);
-    }
-  }
-}
-
 export async function answer(question: string, user: User, mode: Mode = "dense", chunks?: Hit[]): Promise<Answer> {
   chunks ??= await search(question, user, mode);
-  const reply = await generate(buildPrompt(question, user, chunks));
+  const reply = await askJson(ModelReply, SYSTEM_PROMPT, buildPrompt(question, user, chunks));
   // accepts [1], [1][2] and [1, 2]
   const numbers = [
     ...new Set([...reply.answer.matchAll(/\[([\d,\s]+)\]/g)].flatMap((m) => (m[1].match(/\d+/g) ?? []).map(Number))),
@@ -103,24 +80,37 @@ async function main(): Promise<void> {
   const users = loadUsers();
   const usage =
     `usage: node rag/answer.ts "<question>" [--as ${Object.keys(users).join("|")}] ` +
-    `[--mode ${MODES.join("|")}] [--show-prompt]`;
+    `[--mode ${MODES.join("|")}] [--show-prompt] [--history "<earlier message>"]...`;
+  
+  
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       as: { type: "string", default: "employee_any" },
       mode: { type: "string", default: "dense" },
       "show-prompt": { type: "boolean", default: false },
+      history: { type: "string", multiple: true, default: [] }, // oldest first: user, assistant, user, ...
       help: { type: "boolean", short: "h", default: false },
     },
   });
+
+
   if (values.help) return console.log(usage);
   if (positionals.length !== 1) fail(`expected one question\n${usage}`);
+
   const { mode } = values;
   if (!isMode(mode)) fail(`--mode must be one of ${MODES.join(", ")}`);
   if (!Object.hasOwn(users, values.as)) fail(`--as must be one of ${Object.keys(users).join(", ")}`);
 
-  const [question] = positionals;
   const user = users[values.as];
+
+  const history = values.history.map((content, i): Message => ({ role: i % 2 ? "assistant" : "user", content }));
+  const { route, question, reason } = await prepare(positionals[0], history);
+  
+  console.log(`Route: ${route}${reason ? ` (${reason})` : ""}`);
+  if (route !== "doc_question") return console.log(`\n${REFUSALS[route]}`);
+  if (question !== positionals[0]) console.log(`Searching for: ${question}`);
+
   const chunks = await search(question, user, mode);
   console.log(`Asking as ${user.name} (access: ${user.access.join(", ")}; region: ${user.region ?? "unknown"})\n`);
   chunks.forEach((c, i) => console.log(`  [${i + 1}] ${c.score.toFixed(3)}  ${c.chunk_id}`));

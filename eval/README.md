@@ -9,9 +9,12 @@ node rag/evaluate.ts --retrieval-only --mode hybrid   # search only, a few secon
 node rag/evaluate.ts --mode dense                     # with answers; slow on Gemini's free tier
 node rag/evaluate.ts --mode dense --resume            # continue after a rate limit
 node rag/evaluate.ts --only q08,q32                   # a few questions
+node rag/evaluate.ts --routes-only                       # guard and router only, no Qdrant needed
 ```
 
-Results go to `eval/results/`. Not scored yet: routing, chat history for follow-ups, and the LLM judge.
+Routes and rewritten questions are cached in `index/prepared_questions.json` until the question, model or prompts change.
+
+Results go to `eval/results/`. Not scored yet: the LLM judge.
 
 ## Test users
 

@@ -22,6 +22,9 @@ export const SPARSE_VECTOR = "bm25"; // keyword search
 // Payload fields we filter on later get an index in Qdrant.
 export const FILTER_FIELDS = ["doc_id", "department", "doc_type", "status", "access", "region"] as const;
 
+export const MAX_QUESTION_CHARS = 1000;
+export const HISTORY_MESSAGES = 6; // how much of the chat the router and rewriter see
+
 export const TOP_K = 5; // chunks given to the model
 export const CANDIDATES = 30; // per method, before hybrid merging
 export const ANSWER_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
