@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kestrelbyte Assistant</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="bar">
+    <h1>Kestrelbyte Assistant</h1>
+    <p id="connections" class="connections"></p>
+    <label class="who">Asking as <select id="user"></select></label>
+    <button id="new" type="button" class="quiet">New chat</button>
+  </header>
+
+  <main id="chat" aria-live="polite">
+    <section id="empty" class="empty">
+      <h2>Ask about Kestrelbyte, or get something done in Slack and Jira.</h2>
+      <ul id="examples"></ul>
+      <p>You approve every post, issue and comment before it's made.</p>
+    </section>
+  </main>
+
+  <form id="form" class="composer">
+    <label for="message" class="hidden">Your message</label>
+    <textarea id="message" rows="1" placeholder="Ask a question or describe a task" required></textarea>
+    <button id="send" type="submit">Send</button>
+  </form>
+</body>
+</html>

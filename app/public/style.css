@@ -1,0 +1,114 @@
+@font-face {
+  font-family: "Schibsted Grotesk";
+  src: url("/font.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+}
+
+/* A kestrel hovering: open sky, slate head, and a yellow eye for the one thing that needs you. */
+:root {
+  --sky: #dfe8ef;
+  --cloud: #f7fafc;
+  --slate: #44566b;
+  --ink: #16212e;
+  --line: #b9c8d5;
+  --eye: #ffc928;
+  --bad: #a3261b;
+  --trail: 15rem;
+}
+
+* { box-sizing: border-box; }
+html { scroll-padding: 5rem 0 8rem; } /* keep replies clear of the two bars */
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  background: var(--sky);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 "Schibsted Grotesk", system-ui, sans-serif;
+}
+
+button, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--slate); outline-offset: 2px; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+  padding: .75rem clamp(1rem, 4vw, 3rem);
+  background: var(--ink);
+  color: var(--cloud);
+}
+.bar h1 { margin: 0; font-size: 1.0625rem; font-weight: 750; }
+.connections { margin: 0 auto 0 0; font-size: .9rem; color: var(--line); }
+.who { font-size: .9rem; }
+.who select { max-width: 15rem; padding: .3rem .5rem; border: 1px solid var(--slate); border-radius: 4px; background: var(--ink); }
+.bar :focus-visible { outline-color: var(--eye); }
+
+button { padding: .5rem 1rem; border: 0; border-radius: 4px; background: var(--ink); color: var(--cloud); font-weight: 650; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+button.quiet { background: none; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
+
+main { width: 100%; max-width: 68rem; padding: 2.5rem clamp(1rem, 4vw, 3rem); }
+
+.empty h2 { max-width: 20ch; margin: 1rem 0 2rem; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 800; line-height: 1.05; letter-spacing: -.025em; text-wrap: balance; }
+.empty ul { margin: 0 0 2rem; padding: 0; list-style: none; }
+.empty li button { padding: .35rem 0; background: none; color: var(--ink); font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: var(--slate); text-underline-offset: .25em; }
+.empty li button:hover { text-decoration-thickness: 2px; }
+.empty p { color: var(--slate); }
+
+/* One turn: what was asked and answered, with the path it took in the margin. */
+.turn { display: grid; grid-template-columns: minmax(0, 1fr) var(--trail); grid-template-rows: auto 1fr; gap: 0 3rem; margin-bottom: 3rem; }
+.asked { grid-column: 1; margin: 0 0 1rem; font-size: 1.375rem; font-weight: 700; line-height: 1.3; letter-spacing: -.01em; overflow-wrap: anywhere; white-space: pre-wrap; }
+.reply { grid-column: 1; min-width: 0; max-width: 42rem; overflow-wrap: anywhere; }
+.reply p, .reply ul { margin: 0 0 .75rem; }
+.reply ul { padding-left: 1.25rem; }
+.reply code { padding: .05em .3em; border-radius: 3px; background: var(--cloud); font-size: .92em; }
+.working { color: var(--slate); }
+.problem { color: var(--bad); font-weight: 600; }
+
+.cite { padding: 0 .35em; margin: 0 .1em; background: var(--cloud); color: var(--ink); font-size: .8em; line-height: 1.5; }
+.sources { margin-top: 1rem; font-size: .95rem; }
+.sources details { border-top: 1px solid var(--line); }
+.sources details:last-child { border-bottom: 1px solid var(--line); }
+.sources summary { padding: .45rem 0; cursor: pointer; }
+.sources summary span { color: var(--slate); }
+.sources pre { margin: 0 0 .75rem; padding: 1rem; max-height: 18rem; overflow: auto; background: var(--cloud); font: inherit; font-size: .9rem; white-space: pre-wrap; }
+
+.trail { grid-column: 2; grid-row: 1 / span 2; margin: .3rem 0 0; padding: 0; list-style: none; font-size: .875rem; line-height: 1.4; }
+.trail li { position: relative; padding: 0 0 .9rem 1.25rem; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.trail li:last-child { border-color: transparent; }
+.trail li::before { content: ""; position: absolute; left: -6px; top: .3em; width: 10px; height: 10px; border-radius: 50%; background: var(--slate); }
+.trail li[data-state="running"]::before { background: var(--sky); box-shadow: inset 0 0 0 2px var(--slate); }
+.trail li[data-state="waiting"]::before { background: var(--eye); box-shadow: 0 0 0 2px var(--ink); }
+.trail li[data-state="failed"]::before { background: var(--bad); }
+.trail strong { display: block; font-weight: 650; }
+.trail span { color: var(--slate); }
+
+.approval { margin: 0 0 1rem; padding: 1.25rem 1.5rem; background: var(--eye); }
+.approval h3 { margin: 0 0 .75rem; font-size: 1.125rem; font-weight: 750; }
+.approval dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem 1.25rem; margin: 0 0 1rem; padding: 1rem; background: var(--cloud); }
+.approval dt { color: var(--slate); }
+.approval dd { margin: 0; white-space: pre-wrap; }
+.approval .buttons { display: flex; flex-wrap: wrap; gap: .75rem; }
+.approval.decided { padding: 0; background: none; }
+.approval.decided dl { margin: 0; }
+
+.composer { position: sticky; bottom: 0; display: flex; align-items: end; gap: .75rem; padding: 1rem clamp(1rem, 4vw, 3rem) 1.25rem; background: var(--sky); border-top: 1px solid var(--line); }
+.composer textarea { flex: 1; max-width: 50rem; max-height: 12rem; padding: .7rem .9rem; border: 2px solid var(--slate); border-radius: 4px; background: var(--cloud); resize: none; field-sizing: content; }
+.composer button { padding: .75rem 1.25rem; }
+
+@media (max-width: 46rem) {
+  .turn { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .trail { grid-column: 1; grid-row: auto; margin-bottom: .5rem; }
+  .bar { position: static; }
+  .connections { order: 1; width: 100%; }
+  main { padding-top: 1.5rem; }
+}
